@@ -94,9 +94,10 @@ func (p *binaryVarPrefixer) EncodeLength(maxLen, dataLen int) ([]byte, error) {
 	return res, nil
 }
 
-// DecodeLength decodes the length of the field from the data. It reads up to 4
-// bytes from data, converts it into int32 and returns the length of the field
-// and the number of bytes read.
+// DecodeLength decodes the length of the field from the data. It reads
+// p.Digits bytes from data, converts them into uint32 and returns the length of
+// the field and the number of bytes read. Prefixes longer than 4 bytes (LLLLL,
+// LLLLLL) hold the length in their last 4 bytes, as EncodeLength writes it.
 func (p *binaryVarPrefixer) DecodeLength(maxLen int, data []byte) (int, int, error) {
 	if len(data) < p.Digits {
 		return 0, 0, fmt.Errorf(notEnoughDataToRead, len(data), p.Digits)
@@ -110,6 +111,15 @@ func (p *binaryVarPrefixer) DecodeLength(maxLen int, data []byte) (int, int, err
 	// prepend with 0x00 if len of data is less than intSize (4 bytes)
 	if len(prefBytes) < uint32Size {
 		prefBytes = append(bytes.Repeat([]byte{0x00}, uint32Size-len(prefBytes)), prefBytes...)
+	}
+
+	// use the last 4 bytes of a longer prefix; the bytes before them must be 0x00
+	if len(prefBytes) > uint32Size {
+		extra := len(prefBytes) - uint32Size
+		if len(bytes.TrimLeft(prefBytes[:extra], "\x00")) > 0 {
+			return 0, 0, fmt.Errorf("decode length: length prefix %X exceeds maximum uint32 value", prefBytes)
+		}
+		prefBytes = prefBytes[extra:]
 	}
 
 	dataLen, err := bytesToInt(prefBytes)
