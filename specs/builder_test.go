@@ -496,8 +496,12 @@ func TestExportImportWithNonePrefixField(t *testing.T) {
 	specJSON, err := ExportJSON(spec)
 	require.NoError(t, err)
 
-	spec, err = ImportJSON(specJSON)
+	importedSpec, err := ImportJSON(specJSON)
 	require.NoError(t, err)
+
+	reexportedJSON, err := ExportJSON(importedSpec)
+	require.NoError(t, err)
+	require.Equal(t, specJSON, reexportedJSON)
 }
 
 // Export names field types with reflection, so any field type in the library
