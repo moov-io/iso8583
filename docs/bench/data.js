@@ -1,78 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796655308795,
+  "lastUpdate": 1796743289427,
   "repoUrl": "https://github.com/moov-io/iso8583",
   "entries": {
     "moov-io/iso8583": [
-      {
-        "commit": {
-          "author": {
-            "name": "Adam Shannon",
-            "username": "adamdecaf",
-            "email": "adamkshannon@gmail.com"
-          },
-          "committer": {
-            "name": "GitHub",
-            "username": "web-flow",
-            "email": "noreply@github.com"
-          },
-          "id": "65dfa97dd20ca9d33d5e8f02354d40d117c75e83",
-          "message": "Track marshal and unpack Go benchmarks in this repository. (#453)\n\nStore results in docs/bench labeled with the iso8583 commit that ran.",
-          "timestamp": "2026-09-14T15:13:58Z",
-          "url": "https://github.com/moov-io/iso8583/commit/65dfa97dd20ca9d33d5e8f02354d40d117c75e83"
-        },
-        "date": 1789399436465,
-        "tool": "go",
-        "benches": [
-          {
-            "name": "BenchmarkMarshaling",
-            "value": 19731,
-            "unit": "ns/op\t   13680 B/op\t     275 allocs/op",
-            "extra": "60682 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - ns/op",
-            "value": 19731,
-            "unit": "ns/op",
-            "extra": "60682 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - B/op",
-            "value": 13680,
-            "unit": "B/op",
-            "extra": "60682 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - allocs/op",
-            "value": 275,
-            "unit": "allocs/op",
-            "extra": "60682 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking",
-            "value": 14174,
-            "unit": "ns/op\t   14784 B/op\t     286 allocs/op",
-            "extra": "82663 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - ns/op",
-            "value": 14174,
-            "unit": "ns/op",
-            "extra": "82663 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - B/op",
-            "value": 14784,
-            "unit": "B/op",
-            "extra": "82663 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - allocs/op",
-            "value": 286,
-            "unit": "allocs/op",
-            "extra": "82663 times\n4 procs"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -6300,6 +6230,76 @@ window.BENCHMARK_DATA = {
             "value": 285,
             "unit": "allocs/op",
             "extra": "95265 times\n2 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Adam Shannon",
+            "username": "adamdecaf",
+            "email": "adamkshannon@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "d1b44c7dbcd925e48125a7221f2d7609e4dff2e2",
+          "message": "ci: use Dependabot for GitHub Actions updates (#489)\n\nDependabot now updates GitHub Actions. Renovate still updates the other\ndependencies. A new workflow turns on auto-merge for the Dependabot pull\nrequests.\n\nCo-authored-by: Adam Shannon <120951+adamdecaf@users.noreply.github.com>",
+          "timestamp": "2026-12-08T15:12:18Z",
+          "url": "https://github.com/moov-io/iso8583/commit/d1b44c7dbcd925e48125a7221f2d7609e4dff2e2"
+        },
+        "date": 1796743289069,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkMarshaling",
+            "value": 19230.5,
+            "unit": "ns/op\t13680 B/op\t275 allocs/op",
+            "extra": "63732 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - ns/op",
+            "value": 19230.5,
+            "unit": "ns/op",
+            "extra": "63732 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - B/op",
+            "value": 13680,
+            "unit": "B/op",
+            "extra": "63732 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - allocs/op",
+            "value": 275,
+            "unit": "allocs/op",
+            "extra": "63732 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking",
+            "value": 12393.5,
+            "unit": "ns/op\t13872 B/op\t285 allocs/op",
+            "extra": "95766 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - ns/op",
+            "value": 12393.5,
+            "unit": "ns/op",
+            "extra": "95766 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - B/op",
+            "value": 13872,
+            "unit": "B/op",
+            "extra": "95766 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - allocs/op",
+            "value": 285,
+            "unit": "allocs/op",
+            "extra": "95766 times\n2 procs"
           }
         ]
       }
