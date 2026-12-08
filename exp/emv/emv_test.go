@@ -40,12 +40,14 @@ func TestEmv(t *testing.T) {
 
 	// test our spec and that we can pack and unpack the same
 	// without errors
-	packed, _ := msg.Pack()
+	packed, err := msg.Pack()
+	require.NoError(t, err)
 	msg2 := iso8583.NewMessage(MessageSpec)
 
 	err = msg2.Unpack(packed)
 	require.NoError(t, err)
 
 	packed2, err := msg2.Pack()
+	require.NoError(t, err)
 	require.Equal(t, packed, packed2)
 }

@@ -485,6 +485,7 @@ func TestCompositeField_MarshalPath(t *testing.T) {
 		require.True(t, ok)
 
 		val, err := unknownTLV.Bytes()
+		require.NoError(t, err)
 		require.Equal(t, []byte{7, 4, 3}, val)
 	})
 
