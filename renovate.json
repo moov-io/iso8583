@@ -40,6 +40,17 @@
         "ubuntu"
       ],
       "enabled": false
+    },
+    {
+      "description": "Dependabot updates GitHub Actions",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDatasources": [
+        "github-tags",
+        "github-releases"
+      ],
+      "enabled": false
     }
   ],
   "platformAutomerge": true
