@@ -1,4 +1,3 @@
-
 package padding
 
 import (
