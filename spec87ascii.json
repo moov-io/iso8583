@@ -10,7 +10,7 @@
 		},
 		"Field001": {
 			"type": "Bitmap",
-			"length": 16,
+			"length": 8,
 			"description": "Bitmap",
 			"enc": "hexEncoder",
 			"prefix": "Hex.fixed"
