@@ -25,10 +25,6 @@ install:
 build:
 	go build -ldflags "-X github.com/moov-io/iso8583.Version=${VERSION}" -o bin/iso8583 github.com/moov-io/iso8583/cmd/iso8583
 
-.PHONY: setup
-setup:
-	docker-compose up -d --force-recreate --remove-orphans
-
 .PHONY: check
 check:
 ifeq ($(OS),Windows_NT)
@@ -38,19 +34,6 @@ else
 	@chmod +x ./lint-project.sh
 	GOLANGCI_LINTERS=gosec COVER_THRESHOLD=75.0 ./lint-project.sh
 endif
-
-.PHONY: teardown
-teardown:
-	-docker-compose down --remove-orphans
-
-docker: docker-fuzz
-
-docker-fuzz:
-	docker build --pull -t moov/iso8583fuzz:$(VERSION) . -f Dockerfile-fuzz
-	docker tag moov/iso8583fuzz:$(VERSION) moov/iso8583fuzz:latest
-
-docker-push:
-	docker push moov/iso8583fuzz:${VERSION}
 
 # Extra utilities not needed for building
 

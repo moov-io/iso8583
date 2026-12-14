@@ -41,6 +41,7 @@ ISO8583 implements an ISO 8583 message reader and writer in Go. ISO 8583 is an i
   - [Inspecting message fields](#inspecting-message-fields)
   - [JSON Encoding and Decoding](#json-encoding-and-decoding)
   - [Working with Unknown TLV Tags](#working-with-unknown-tlv-tags)
+  - [Network Headers](#network-headers)
 - [ISO8583 CLI](#cli)
 - [Learn more](#learn-more)
 - [Getting help](#getting-help)
@@ -53,10 +54,19 @@ Moov ISO8583 is a Go package that's been **thoroughly tested and trusted in the 
 
 ## Installation
 
+Add the module to your project:
+
 ```
 go get github.com/moov-io/iso8583
+```
+
+Then write the code that imports `github.com/moov-io/iso8583` (and, if you use them, packages such as `github.com/moov-io/iso8583/specs`). After the imports are in your code, run:
+
+```
 go mod tidy
 ```
+
+Do not run `go mod tidy` before your code imports the package. `go mod tidy` removes each requirement that no package in your module imports.
 
 ## Quick Start
 
@@ -338,10 +348,10 @@ For such fields, the field bit will be set in the bitmap, but the value will be 
 <details>
 <summary>Click to show individual field operations</summary>
 
-For simple operations, you can set fields directly:
+For simple operations, you can set fields directly. This example uses the built-in `specs.Spec87ASCII` spec from `github.com/moov-io/iso8583/specs`:
 
 ```go
-msg := iso8583.NewMessage(spec)
+msg := iso8583.NewMessage(specs.Spec87ASCII)
 
 // Set MTI
 msg.MTI("0100")
@@ -359,6 +369,8 @@ data, err := msg.Pack()
 ```
 
 Note: Individual field operations are limited to string or []byte values. The underlying field handles type conversion.
+
+> **Note:** With the field 52 (PIN Data) definition in `specs.Spec87ASCII` v0.26.6 and earlier, the 4-byte field 52 value in this example does not pack. [#495](https://github.com/moov-io/iso8583/pull/495) changes field 52 to a binary field of 8 bytes and changes this example to use 8 bytes.
 </details>
 
 #### Legacy: Using Field Types
@@ -477,10 +489,10 @@ func main() {
 <details>
 <summary>Click to show individual field operations</summary>
 
-For quick access to specific fields:
+For quick access to specific fields (this example uses the built-in `specs.Spec87ASCII` spec):
 
 ```go
-msg := iso8583.NewMessage(spec)
+msg := iso8583.NewMessage(specs.Spec87ASCII)
 err := msg.Unpack(receivedData)
 
 // Get MTI
@@ -528,7 +540,8 @@ When you only need to inspect a few fields from a raw message — for example, r
 `MessageScanner` is a forward-only cursor that parses fields on demand. It consumes bytes sequentially but only returns the fields you ask for, making it lightweight and suitable for proxies and routers.
 
 ```go
-s := iso8583.NewMessageScanner(spec, rawBytes)
+// use the spec that packed rawBytes, for example specs.Spec87ASCII
+s := iso8583.NewMessageScanner(specs.Spec87ASCII, rawBytes)
 
 // Scan MTI to decide how to handle the message
 f, err := s.ScanField(0)
@@ -578,25 +591,28 @@ with their values to STDOUT:
 iso8583.Describe(message, os.Stdout)
 ```
 
-and it will produce the following output:
+For a message that uses `specs.Spec87ASCII`, has fields 2, 3, 4, 20, 35, 36, 45
+and 55 set, and was packed with `message.Pack()` (which sets the bitmap), it
+produces the following output:
 
 ```
 ISO 8583 v1987 ASCII Message:
 MTI..........: 0100
-Bitmap HEX...: 0000000000000000
+Bitmap HEX...: 70001000300802000000000000000000
 Bitmap bits..:
-    [1-8]00000000    [9-16]00000000   [17-24]00000000   [25-32]00000000
-  [33-40]00000000   [41-48]00000000   [49-56]00000000   [57-64]00000000
+    [1-8]01110000    [9-16]00000000   [17-24]00010000   [25-32]00000000
+  [33-40]00110000   [41-48]00001000   [49-56]00000010   [57-64]00000000
+  [65-72]00000000   [73-80]00000000   [81-88]00000000   [89-96]00000000
+ [97-104]00000000 [105-112]00000000 [113-120]00000000 [121-128]00000000
 F0   Message Type Indicator...............: 0100
 F2   Primary Account Number...............: 4242****4242
 F3   Processing Code......................: 123456
 F4   Transaction Amount...................: 100
-F20  PAN Extended Country Code............: 4242****4242
+F20  PAN Extended Country Code............: 840
 F35  Track 2 Data.........................: 4000****0506=2512111123400001230
-F36  Track 3 Data.........................: 011234****3445=724724000000000****00300XXXX020200099010=********************==1=100000000000000000**
+F36  Track 3 Data.........................: 011234****3445=724724000000000000030000000020200099010=000000000000000000000==1=100000000000000000
 F45  Track 1 Data.........................: B4815****1896^YATES/EUGENE L^^^356858      00998000000
-F52  PIN Data.............................: 12****78
-F55  ICC Data – EMV Having Multiple Tags..: ICC  ... Tags
+F55  ICC Data – EMV Having Multiple Tags..: 9F26 ... 00FF
 ```
 
 by default, we apply `iso8583.DefaultFilters` to mask the values of the fields
@@ -632,7 +648,7 @@ You can serialize message into JSON format:
 jsonMessage, err := json.Marshal(message)
 ```
 
-it will produce the following JSON (including the bitmap in field `1`, which is generated when the message is packed during marshaling):
+For a message that uses `iso8583.Spec87` and has fields 2, 3 and 4 set, it will produce the following JSON (including the bitmap in field `1`, which is generated when the message is packed during marshaling). The length of field `1` depends on the bitmap length in the spec:
 
 ```json
 {
@@ -649,7 +665,7 @@ Also, you can unmarshal JSON into `iso8583.Message`:
 ```go
 input := `{"0":"0100","2":"4242424242424242","4":"100"}`
 
-message := NewMessage(spec)
+message := iso8583.NewMessage(iso8583.Spec87)
 if err := json.Unmarshal([]byte(input), message); err != nil {
     // handle err
 }
@@ -870,10 +886,11 @@ Available commands:
 
 ### Describe
 
-To display an ISO 8583 message in a human-readable format:
+To display an ISO 8583 message in a human-readable format, give the path to a file that contains one packed message.
+The repository includes sample messages in [testdata](./testdata). [testdata/README.md](./testdata/README.md) shows how they were made:
 
 ```
-➜ ./bin/iso8583 describe msg.bin
+➜ ./bin/iso8583 describe testdata/msg.bin
 ISO 8583 v1987 ASCII Message:
 MTI..........: 0100
 Bitmap HEX...: 70000000000000000000000000000000
@@ -892,14 +909,32 @@ You can specify which of the built-in specs to use to describe the message via
 the `spec` flag (`87ascii` or `87hex`; the default is `87ascii`):
 
 ```
-➜ ./bin/iso8583 describe -spec 87ascii msg.bin
+➜ ./bin/iso8583 describe -spec 87ascii testdata/msg.bin
+```
+
+With `87ascii`, the MTI, the bitmap and the field values are ASCII text. The bitmap is written as hex characters, and the length prefixes are ASCII digits.
+
+With `87hex`, the file contains the message as ASCII hex text. Each field value is written as the hex codes of its characters, the bitmap is written as hex, and each variable-length prefix gives the length of the value in characters as a hex number. LL fields use a prefix of 4 hex characters, and LLL fields use 6. For example, MTI `0100` is `30313030`, and field 2 `4242424242424242` is `0010` (16) followed by `34323432343234323432343234323432`. [testdata/msg-87hex.txt](./testdata/msg-87hex.txt) has the same MTI and fields as `testdata/msg.bin`:
+
+```
+➜ ./bin/iso8583 describe -spec 87hex testdata/msg-87hex.txt
+ISO 8583 v1987 Hex Message:
+MTI..........: 0100
+Bitmap HEX...: 7000000000000000
+Bitmap bits..:
+    [1-8]01110000    [9-16]00000000   [17-24]00000000   [25-32]00000000
+  [33-40]00000000   [41-48]00000000   [49-56]00000000   [57-64]00000000
+F0   Message Type Indicator..: 0100
+F2   Primary Account Number..: 4242****4242
+F3   Processing Code.........: 123456
+F4   Transaction Amount......: 100
 ```
 
 You can also define your spec in JSON or YAML and describe a message using the spec file with the `spec-file` flag:
 
 ```
-➜ ./bin/iso8583 describe -spec-file ./examples/specs/spec87ascii.json msg.bin
-➜ ./bin/iso8583 describe -spec-file ./examples/specs/spec87ascii.yaml msg.bin
+➜ ./bin/iso8583 describe -spec-file ./examples/specs/spec87ascii.json testdata/msg.bin
+➜ ./bin/iso8583 describe -spec-file ./examples/specs/spec87ascii.yaml testdata/msg.bin
 ```
 
 Please, check the example spec files [spec87ascii.json](./examples/specs/spec87ascii.json) and [spec87ascii.yaml](./examples/specs/spec87ascii.yaml).

@@ -102,36 +102,3 @@ jobs:
           asset=./bin/iso8583.exe
         fi
         gh release upload "$TAG" "$asset" --repo "$REPO" --clobber
-
-  docker:
-    # temporarily skip the creation of docker image with fuzz testing
-    if: false
-    name: Docker
-    needs: [testing, create_release]
-    runs-on: ubuntu-latest
-    steps:
-    - name: Set up Go 1.x
-      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-      with:
-        go-version: oldstable
-        cache: false
-      id: go
-
-    - name: Check out code into the Go module directory
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-
-    - name: Install
-      run: make install
-
-    - name: Docker
-      run: make docker
-
-    - name: Docker Push
-      env:
-        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-      run: |
-        echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
-        make docker-push
