@@ -50,6 +50,9 @@ func Describe(message *Message, w io.Writer, filters ...FieldFilter) error {
 	fmt.Fprintf(w, "%s Message:\n", specName)
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, '.', 0)
+	// flush on each return, so that the fields that were described before
+	// an error are written
+	defer tw.Flush()
 
 	mti, err := message.GetMTI()
 	if err != nil {
@@ -67,13 +70,19 @@ func Describe(message *Message, w io.Writer, filters ...FieldFilter) error {
 		return fmt.Errorf("describing message: %w", err)
 	}
 
-	tw.Flush()
-
 	return nil
 }
 
 // DescribeFieldContainer describes the FieldContainer (e.g. Wrapped Message or CompositeField)
+//
+// Filters match the full path of a field. A field of the container uses its
+// ID (for example, "2"). A subfield of a composite field uses the IDs joined
+// with dots (for example, "43.2" for subfield 2 of field 43).
 func DescribeFieldContainer(container FieldContainer, w io.Writer, filters ...FieldFilter) error {
+	return describeFieldContainer(container, w, "", filters...)
+}
+
+func describeFieldContainer(container FieldContainer, w io.Writer, parentPath string, filters ...FieldFilter) error {
 	// making filter map
 	filterMap := make(map[string]FilterFunc)
 
@@ -82,6 +91,10 @@ func DescribeFieldContainer(container FieldContainer, w io.Writer, filters ...Fi
 	}
 
 	var errorList []string
+
+	// errors from subfields of composite fields; the nested call already
+	// printed them
+	var nestedErrors []string
 
 	// container may have bitmap
 	var bitmap *field.Bitmap
@@ -115,11 +128,18 @@ func DescribeFieldContainer(container FieldContainer, w io.Writer, filters ...Fi
 
 		desc := f.Spec().Description
 
+		path := i
+		if parentPath != "" {
+			path = parentPath + "." + i
+		}
+
 		// check if field has subfields (e.g. CompositeField)
 		if container, ok := f.(FieldContainer); ok {
 			fmt.Fprintf(w, "F%-3s %s SUBFIELDS:\n", i, desc)
 			fmt.Fprintln(w, "-------------------------------------------")
-			DescribeFieldContainer(container, w, filters...)
+			if err := describeFieldContainer(container, w, path, filters...); err != nil {
+				nestedErrors = append(nestedErrors, fmt.Sprintf("field %s: %v", path, err))
+			}
 			fmt.Fprintln(w, "------------------------------------------")
 			continue
 		}
@@ -133,7 +153,7 @@ func DescribeFieldContainer(container FieldContainer, w io.Writer, filters ...Fi
 		}
 
 		// apply filtering
-		if filter, existed := filterMap[i]; existed {
+		if filter, existed := filterMap[path]; existed {
 			str = filter(str, fields[i])
 		}
 
@@ -146,7 +166,11 @@ func DescribeFieldContainer(container FieldContainer, w io.Writer, filters ...Fi
 			fmt.Fprintf(w, "- %s:\n", err)
 		}
 
-		return fmt.Errorf("displaying fields: %s", strings.Join(errorList, ","))
+		return fmt.Errorf("displaying fields: %s", strings.Join(append(errorList, nestedErrors...), ","))
+	}
+
+	if len(nestedErrors) > 0 {
+		return fmt.Errorf("displaying subfields: %s", strings.Join(nestedErrors, ","))
 	}
 
 	return nil
