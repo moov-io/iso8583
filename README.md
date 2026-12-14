@@ -617,6 +617,21 @@ iso8583.Describe(message, os.Stdout, iso8583.FilterField("2", filterAll))
 // F2   Primary Account Number...............: ****************
 ```
 
+Filters match the full path of a field. A top-level field uses its ID (for
+example, `2`). A subfield of a composite field uses the IDs joined with dots
+(for example, `43.2` for subfield 2 of field 43). `iso8583.DefaultFilters` apply
+only to top-level fields, so a subfield with the same ID as a sensitive field
+(for example, the city in subfield `43.2`) is not masked.
+
+When you give filters to `Describe`, it does not apply the default filters. To keep
+the default filters and also mask a subfield, add a filter for the path of the
+subfield:
+
+```go
+filters := append(iso8583.DefaultFilters(), iso8583.FilterField("43.2", filterAll))
+iso8583.Describe(message, os.Stdout, filters...)
+```
+
 If you want to view unfiltered values, you can use no-op filters `iso8583.DoNotFilterFields` that we defined:
 
 ```go
@@ -903,6 +918,18 @@ You can also define your spec in JSON or YAML and describe a message using the s
 ```
 
 Please, check the example spec files [spec87ascii.json](./examples/specs/spec87ascii.json) and [spec87ascii.yaml](./examples/specs/spec87ascii.yaml).
+
+#### Exit codes
+
+`describe` writes the description of each message to standard output and writes errors to standard error. It uses these exit codes:
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | All files were parsed and described. |
+| `1` | The command did not run. For example, a flag or the spec is not correct, or a file cannot be read. |
+| `2` | One or more files were only partly parsed, for example because the message does not match the spec. `describe` still writes the fields that it could read to standard output. |
+
+The `-h` flag shows help and exits with code `0`. You can use the exit code in scripts and CI jobs to make sure that a message parses with a spec.
 
 
 ## Learn more

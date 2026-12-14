@@ -25,12 +25,17 @@ type FilterFunc func(in string, data field.Field) string
 
 type FieldFilter func(fieldFilters map[string]FilterFunc)
 
+// FilterField sets the filter for the field with the given path. A top-level
+// field uses its ID (for example, "2"). A subfield of a composite field uses
+// the IDs joined with dots (for example, "43.2").
 func FilterField(id string, filterFn FilterFunc) FieldFilter {
 	return func(fieldFilters map[string]FilterFunc) {
 		fieldFilters[id] = filterFn
 	}
 }
 
+// DefaultFilters mask the values of top-level fields that usually contain
+// sensitive data. They do not apply to subfields of composite fields.
 var DefaultFilters = func() []FieldFilter {
 	filters := []FieldFilter{
 		FilterField("2", PANFilter),
