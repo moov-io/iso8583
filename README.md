@@ -352,7 +352,8 @@ err = msg.Field(3, "000000")
 err = msg.Field(4, "9999")
 
 // For binary fields
-err = msg.BinaryField(52, []byte{0x1A, 0x2B, 0x3C, 0x4D})
+// field 52 (PIN Data) holds 8 bytes
+err = msg.BinaryField(52, []byte{0x1A, 0x2B, 0x3C, 0x4D, 0x5E, 0x6F, 0x70, 0x81})
 
 // Pack for transmission
 data, err := msg.Pack()
