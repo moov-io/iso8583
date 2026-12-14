@@ -18,7 +18,8 @@ func readReadme(t *testing.T) string {
 
 	raw, err := os.ReadFile(filepath.Join("..", "README.md"))
 	require.NoError(t, err)
-	return string(raw)
+	// a Windows checkout can have CRLF line endings
+	return strings.ReplaceAll(string(raw), "\r\n", "\n")
 }
 
 // TestReadmeInspectingFieldsSample makes sure that the sample output in the
