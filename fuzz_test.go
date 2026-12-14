@@ -77,7 +77,6 @@ func populateISOCorpus(f *testing.F) {
 
 	roots := []string{
 		filepath.Join("test", "testdata"),
-		filepath.Join("test", "fuzz-reader", "corpus"),
 		filepath.Join("testdata"),
 	}
 	for _, root := range roots {
