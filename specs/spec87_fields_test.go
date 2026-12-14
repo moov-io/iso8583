@@ -18,7 +18,6 @@ func TestSpec87ASCIIPINData(t *testing.T) {
 	require.NoError(t, err)
 
 	// field 52 is the last field: 8 bytes as 16 ASCII hex characters
-	require.Contains(t, string(packed), "1A2B3C4D5E6F7081")
 	require.Equal(t, "1A2B3C4D5E6F7081", string(packed[len(packed)-16:]))
 
 	unpacked := iso8583.NewMessage(Spec87ASCII)
