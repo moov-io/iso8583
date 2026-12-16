@@ -44,8 +44,12 @@ dist-webui: build-webui
 	git config user.name "moov-bot"
 	git config user.email "oss@moov.io"
 	git add ./docs/webui/assets/wasm_exec.js ./docs/webui/assets/iso8583.wasm
-	git commit -m "chore: updating wasm webui [skip ci]" || echo "No changes to commit"
-	git push origin master
+	@if git diff --cached --quiet; then \
+		echo "No changes to commit"; \
+	else \
+		git commit -m "chore: updating wasm webui [skip ci]"; \
+	fi
+	git push origin HEAD
 
 .PHONY: setup
 setup:
