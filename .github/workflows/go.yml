@@ -39,6 +39,10 @@ jobs:
       if: runner.os != 'Linux'
       run: go test ./... -count 1 -short
 
+    - name: WebUI
+      if: runner.os == 'Linux'
+      run: make build-webui
+
     - name: Upload Code Coverage
       if: runner.os == 'Linux'
       run: bash <(curl -s https://codecov.io/bash)

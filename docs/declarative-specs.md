@@ -29,6 +29,8 @@ spec, err := specs.ImportYAML(raw)   // or ImportJSON
 raw, err := specs.ExportYAML(spec)   // or ExportJSON
 ```
 
+The [in-browser parser](https://moov-io.github.io/iso8583/webui/) can load a pasted JSON or YAML spec and use it to parse or pack a message.
+
 To make your first document, use `ExportYAML`:
 
 1. Build the spec in Go, as you do now.

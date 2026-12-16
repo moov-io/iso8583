@@ -48,4 +48,5 @@ guaranteed — maintainers make the final call.
 
 ## Tools
 
+- [Moov ISO 8583 Web UI](https://moov-io.github.io/iso8583/webui/) — parse packed messages to JSON or a human-readable view, and pack JSON back into ISO 8583, using this library in the browser. Nothing is uploaded.
 - [Annotated ISO 8583 message examples](https://iso8583parser.com/en/articles/iso8583-message-examples) — worked examples that open pre-decoded in a browser-based parser; handy for sanity-checking your own `Pack()` output against an independent decoder.
