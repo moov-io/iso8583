@@ -1,78 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797379668918,
+  "lastUpdate": 1797433973983,
   "repoUrl": "https://github.com/moov-io/iso8583",
   "entries": {
     "moov-io/iso8583": [
-      {
-        "commit": {
-          "author": {
-            "name": "renovate[bot]",
-            "username": "renovate[bot]",
-            "email": "29139614+renovate[bot]@users.noreply.github.com"
-          },
-          "committer": {
-            "name": "GitHub",
-            "username": "web-flow",
-            "email": "noreply@github.com"
-          },
-          "id": "5899d826330a24330989e364bc6f5bca01b9f234",
-          "message": "chore(deps): update github/codeql-action action to v4.38.1 (#456)\n\nCo-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>",
-          "timestamp": "2026-09-18T19:12:06Z",
-          "url": "https://github.com/moov-io/iso8583/commit/5899d826330a24330989e364bc6f5bca01b9f234"
-        },
-        "date": 1789807326737,
-        "tool": "go",
-        "benches": [
-          {
-            "name": "BenchmarkMarshaling",
-            "value": 29207,
-            "unit": "ns/op\t   13680 B/op\t     275 allocs/op",
-            "extra": "39351 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - ns/op",
-            "value": 29207,
-            "unit": "ns/op",
-            "extra": "39351 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - B/op",
-            "value": 13680,
-            "unit": "B/op",
-            "extra": "39351 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - allocs/op",
-            "value": 275,
-            "unit": "allocs/op",
-            "extra": "39351 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking",
-            "value": 20497,
-            "unit": "ns/op\t   14784 B/op\t     286 allocs/op",
-            "extra": "55844 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - ns/op",
-            "value": 20497,
-            "unit": "ns/op",
-            "extra": "55844 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - B/op",
-            "value": 14784,
-            "unit": "B/op",
-            "extra": "55844 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - allocs/op",
-            "value": 286,
-            "unit": "allocs/op",
-            "extra": "55844 times\n4 procs"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -6300,6 +6230,76 @@ window.BENCHMARK_DATA = {
             "value": 285,
             "unit": "allocs/op",
             "extra": "66026 times\n2 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "renovate[bot]",
+            "email": "29139614+renovate[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "61c5f044e7e293bfcd2b7e42628508892ecddd16",
+          "message": "fix(deps): update module golang.org/x/text to v0.45.0 (#494)\n\nCo-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-09T21:05:08Z",
+          "url": "https://github.com/moov-io/iso8583/commit/61c5f044e7e293bfcd2b7e42628508892ecddd16"
+        },
+        "date": 1797433973209,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkMarshaling",
+            "value": 20455,
+            "unit": "ns/op\t13680 B/op\t275 allocs/op",
+            "extra": "58764 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - ns/op",
+            "value": 20455,
+            "unit": "ns/op",
+            "extra": "58764 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - B/op",
+            "value": 13680,
+            "unit": "B/op",
+            "extra": "58764 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - allocs/op",
+            "value": 275,
+            "unit": "allocs/op",
+            "extra": "58764 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking",
+            "value": 13590.5,
+            "unit": "ns/op\t13872 B/op\t285 allocs/op",
+            "extra": "88122 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - ns/op",
+            "value": 13590.5,
+            "unit": "ns/op",
+            "extra": "88122 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - B/op",
+            "value": 13872,
+            "unit": "B/op",
+            "extra": "88122 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - allocs/op",
+            "value": 285,
+            "unit": "allocs/op",
+            "extra": "88122 times\n2 procs"
           }
         ]
       }
