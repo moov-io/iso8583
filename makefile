@@ -25,6 +25,11 @@ install:
 build:
 	go build -ldflags "-X github.com/moov-io/iso8583.Version=${VERSION}" -o bin/iso8583 github.com/moov-io/iso8583/cmd/iso8583
 
+.PHONY: build-webui
+build-webui:
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" ./docs/webui/assets/wasm_exec.js
+	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(VERSION)" -o ./docs/webui/assets/iso8583.wasm ./docs/webui/
+
 .PHONY: setup
 setup:
 	docker-compose up -d --force-recreate --remove-orphans
