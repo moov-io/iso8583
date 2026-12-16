@@ -25,6 +25,32 @@ install:
 build:
 	go build -ldflags "-X github.com/moov-io/iso8583.Version=${VERSION}" -o bin/iso8583 github.com/moov-io/iso8583/cmd/iso8583
 
+GOROOT_PATH=$(shell go env GOROOT)
+WASM_124=$(GOROOT_PATH)/lib/wasm/wasm_exec.js
+WASM_123=$(GOROOT_PATH)/misc/wasm/wasm_exec.js
+TARGET_DIR=./docs/webui/assets
+
+.PHONY: build-webui
+build-webui:
+	@if [ -f "$(WASM_124)" ]; then \
+		cp "$(WASM_124)" "$(TARGET_DIR)/wasm_exec.js"; \
+	else \
+		cp "$(WASM_123)" "$(TARGET_DIR)/wasm_exec.js"; \
+	fi
+	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(VERSION)" -o $(TARGET_DIR)/iso8583.wasm ./docs/webui/
+
+.PHONY: dist-webui
+dist-webui: build-webui
+	git config user.name "moov-bot"
+	git config user.email "oss@moov.io"
+	git add ./docs/webui/assets/wasm_exec.js ./docs/webui/assets/iso8583.wasm
+	@if git diff --cached --quiet; then \
+		echo "No changes to commit"; \
+	else \
+		git commit -m "chore: updating wasm webui [skip ci]"; \
+	fi
+	git push origin HEAD
+
 .PHONY: setup
 setup:
 	docker-compose up -d --force-recreate --remove-orphans

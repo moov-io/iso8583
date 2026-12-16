@@ -3,6 +3,8 @@
 <p align="center">
   <a href="https://github.com/moov-io/iso8583/tree/master/docs">Project Documentation</a>
   ·
+  <a href="https://moov-io.github.io/iso8583/webui/">Web UI</a>
+  ·
   <a href="https://slack.moov.io/">Community</a>
   ·
   <a href="https://moov.io/blog/">Blog</a>
@@ -42,6 +44,7 @@ ISO8583 implements an ISO 8583 message reader and writer in Go. ISO 8583 is an i
   - [JSON Encoding and Decoding](#json-encoding-and-decoding)
   - [Working with Unknown TLV Tags](#working-with-unknown-tlv-tags)
 - [ISO8583 CLI](#cli)
+- [In-browser parser](#in-browser-iso-8583-parser)
 - [Learn more](#learn-more)
 - [Getting help](#getting-help)
 - [Contributing](#contributing)
@@ -904,6 +907,9 @@ You can also define your spec in JSON or YAML and describe a message using the s
 
 Please, check the example spec files [spec87ascii.json](./examples/specs/spec87ascii.json) and [spec87ascii.yaml](./examples/specs/spec87ascii.yaml).
 
+## In-browser ISO 8583 parser
+
+Using our [in-browser utility](https://moov-io.github.io/iso8583/webui/), you can parse packed ISO 8583 messages into JSON or a human-readable view, and pack JSON back into ISO 8583. Paste a message, choose a file, or provide a custom JSON/YAML spec. Operations run fully client-side with nothing uploaded, which is useful for sensitive card data or a quick test.
 
 ## Learn more
 
@@ -914,6 +920,7 @@ Please, check the example spec files [spec87ascii.json](./examples/specs/spec87a
 - [Bitmaps](./docs/bitmap.md)
 - [How Tos](./docs/howtos.md)
 - [Data Fields](./docs/data-elements.md)
+- [In-browser ISO 8583 parser](https://moov-io.github.io/iso8583/webui/)
 - [External resources](./docs/resources.md) — third-party guides, references, and tools for learning ISO 8583
 
 ## Getting help
@@ -921,6 +928,7 @@ Please, check the example spec files [spec87ascii.json](./examples/specs/spec87a
  channel | info
  ------- | -------
 [Project Documentation](https://github.com/moov-io/iso8583/tree/master/docs) | Our project documentation available online.
+[Web UI](https://moov-io.github.io/iso8583/webui/) | Parse and pack ISO 8583 messages in the browser. Nothing is uploaded.
 Twitter [@moov](https://twitter.com/moov)	| You can follow Moov.io's Twitter feed to get updates on our project(s). You can also tweet us questions or just share blogs or stories.
 [GitHub Issue](https://github.com/moov-io/iso8583/issues/new) | If you are able to reproduce a problem please open a GitHub Issue under the specific project that caused the error.
 [moov-io slack](https://slack.moov.io/) | Join our slack channel (`#iso8583`) to have an interactive discussion about the development of the project.
