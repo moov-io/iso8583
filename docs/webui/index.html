@@ -7,14 +7,46 @@
 
     <script src="./assets/wasm_exec.js"></script>
     <script>
+        function showLoadError(error) {
+            const write = () => {
+                const out = document.getElementById("contentoutput");
+                if (out) {
+                    out.value = "WebAssembly failed to load: " + error;
+                }
+            };
+            if (document.readyState === "loading") {
+                window.addEventListener("DOMContentLoaded", write);
+            } else {
+                write();
+            }
+        }
+
+        window.webuiReady = function () {
+            const enable = () => {
+                ["btn-json", "btn-readable", "btn-pack", "input-file"].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.disabled = false;
+                    }
+                });
+                const out = document.getElementById("contentoutput");
+                if (out && out.value === "Loading WebAssembly...") {
+                    out.value = "";
+                }
+            };
+            if (document.readyState === "loading") {
+                window.addEventListener("DOMContentLoaded", enable);
+            } else {
+                enable();
+            }
+        };
+
         const go = new Go();
         WebAssembly.instantiateStreaming(fetch("./assets/iso8583.wasm"), go.importObject).then((result) => {
             go.run(result.instance);
         }).catch((error) => {
             console.error("Unable to load ISO 8583 WebAssembly module", error);
-            window.addEventListener("DOMContentLoaded", () => {
-                document.getElementById("contentoutput").value = "WebAssembly failed to load: " + error;
-            });
+            showLoadError(error);
         });
     </script>
     <style>
@@ -83,6 +115,11 @@
             border-radius: .4375rem;
             border: 0;
         }
+        button:disabled,
+        input:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
         #options {
             grid-area: options;
             display: flex;
@@ -109,7 +146,7 @@
     </style>
 </head>
 <body>
-<form id="isoform">
+<div id="isoform">
     <header>
       <span style="float:right;" id="version"></span>
         <svg class="logo" viewBox="0 0 113 33" xmlns="http://www.w3.org/2000/svg"><title>Moov</title><path d="m30.5593 4.18774h-29.71722c-.454013 0-.8254784.36365-.8254784.8081v23.05086c0 .5455.3508294.9091.8461174.9091h8.977081c.454 0 .8255-.3636.8255-.8081v-18.18208c0-.16162.1444-.30304.3095-.30304h1.8574c.1651 0 .3095.14142.3095.30304v18.18208c0 .4445.3715.8081.8255.8081h6.3768c.454 0 .8255-.3636.8255-.8081v-18.18208c0-.16162.1445-.30304.3095-.30304h1.878c.1651 0 .3096.14142.3096.30304v18.18208c0 .4445.3714.8081.8254.8081h9.0184c.454 0 .8255-.3636.8255-.8081v-19.89928c.0619-2.42429-1.4446-4.06068-3.7766-4.06068z"/><path d="m112.055 4.18774h-9.019c-.454 0-.825.36365-.825.8081v18.18216c0 .1616-.145.303-.31.303h-1.857c-.1652 0-.3096-.1414-.3096-.303v-18.18216c0-.44445-.3715-.8081-.8255-.8081h-9.0184c-.5159 0-.8461.36365-.8461.90911v8.06075c0 .0808 0 .1616.0207.2424l2.5177 12.8487c.3095 1.5758.9905 2.7071 2.559 2.7071h13.7032c1.568 0 2.249-1.1313 2.559-2.7071l2.517-12.8487c.021-.0808.021-.1616.021-.2424v-8.06075c-.041-.54546-.392-.90911-.887-.90911z"/><path d="m56.7682 4.18774h-16.2c-2.3526 0-3.8385 1.61619-3.8385 4.06068v16.64678c0 2.4444 1.4859 4.0606 3.8385 4.0606h16.2c2.3526 0 3.8385-1.6162 3.8385-4.0606v-16.64678c0-2.42429-1.4859-4.06068-3.8385-4.06068zm-6.8515 19.01046c0 .1616-.1444.303-.3095.303h-1.8573c-.1651 0-.3096-.1414-.3096-.303v-13.23258c0-.16162.1445-.30304.3096-.30304h1.8573c.1651 0 .3095.14142.3095.30304z"/><path d="m82.9979 4.18774h-16.2c-2.3526 0-3.8384 1.61619-3.8384 4.06068v16.64678c0 2.4444 1.4858 4.0606 3.8384 4.0606h16.2c2.3527 0 3.8385-1.6162 3.8385-4.0606v-16.64678c0-2.42429-1.4858-4.06068-3.8385-4.06068zm-6.8514 19.01046c0 .1616-.1445.303-.3096.303h-1.8573c-.1651 0-.3095-.1414-.3095-.303v-13.23258c0-.16162.1444-.30304.3095-.30304h1.8573c.1651 0 .3096.14142.3096.30304z"/></svg>
@@ -118,7 +155,7 @@
                 This tool converts ISO 8583 messages into JSON or a human-readable format using Moov's <a href="https://github.com/moov-io/iso8583">ISO 8583 library</a>. Pick a spec (or paste your own JSON/YAML spec), paste a packed message on the left, and the parsed version will be generated to the right. To build a message, paste its JSON and choose Pack.
             </p>
             <p>
-                Everything runs in your browser; nothing is uploaded. Human-readable output masks sensitive fields such as the PAN. For example specs, see <a href="https://github.com/moov-io/iso8583/tree/master/examples/specs">examples/specs</a> or <a href="https://github.com/moov-io/iso8583/tree/master/test/testdata">test data</a>.
+                Everything runs in your browser; nothing is uploaded. On the built-in specs, human-readable output masks PAN, PIN, track, and EMV data. A custom spec can put that data in other fields, which are not masked. For example specs, see <a href="https://github.com/moov-io/iso8583/tree/master/examples/specs">examples/specs</a> or <a href="https://github.com/moov-io/iso8583/tree/master/test/testdata">test data</a>.
             </p>
     </header>
     <div id="options">
@@ -136,61 +173,105 @@
 
     <div id="buttons">
         <label for="buttons">View above content as:</label><br>
-        <button type="submit" onclick="run(parseISO)">JSON</button>
-        <button type="button" onclick="run(parseReadable)">Human-Readable</button>
-        <button type="button" onclick="run(packISO)">Pack JSON</button>
+        <button type="button" id="btn-json" disabled onclick="run(parseISO)">JSON</button>
+        <button type="button" id="btn-readable" disabled onclick="run(parseReadable)">Human-Readable</button>
+        <button type="button" id="btn-pack" disabled onclick="run(packISO)">Pack JSON</button>
         <button type="button" onclick="clearForms()">Clear Form</button>
     </div>
 
     <div>
         <label for="input-file">Specify a file:</label><br>
-        <input type="file" id="input-file">
+        <input type="file" id="input-file" disabled>
     </div>
-</form>
+</div>
 </body>
 <script>
+    let readGeneration = 0;
+
     const run = function(fn, input = contentinput.value) {
+        if (typeof fn !== "function") {
+            contentoutput.value = "WebAssembly is still loading."
+            return
+        }
         contentoutput.value = fn(specname.value, specinput.value, input, ishex.checked)
         contentoutput.setSelectionRange(0,0)
         contentoutput.focus()
     }
 
     const clearForms = function() {
+        readGeneration++
         contentinput.value = ""
         contentoutput.value = ""
         document.getElementById('input-file').value = ''
     }
 
-    isoform.addEventListener('submit', (event) => {
-        event.preventDefault();
-    })
+    if (typeof parseISO !== "function") {
+        contentoutput.value = "Loading WebAssembly..."
+    }
 
     document.getElementById('input-file')
         .addEventListener('change', parseFromFile)
 
     function parseFromFile(event) {
+        const gen = ++readGeneration
         const input = event.target
         if ('files' in input && input.files.length > 0) {
-            placeFileContent(
-                document.getElementById('contentoutput'),
-                input.files[0])
+            placeFileContent(input.files[0], gen)
         }
     }
 
-    function placeFileContent(target, file) {
+    function placeFileContent(file, gen) {
         readFileContent(file).then(content => {
+            if (gen !== readGeneration) {
+                return
+            }
             contentinput.value = content
             run(parseISO, content)
         }).catch(error => console.log(error))
     }
 
+    function bytesToHex(bytes) {
+        let hex = ""
+        for (const b of bytes) {
+            hex += b.toString(16).padStart(2, "0")
+        }
+        return hex.toUpperCase()
+    }
+
+    function isHexText(bytes) {
+        let count = 0
+        for (const b of bytes) {
+            if (b === 9 || b === 10 || b === 13 || b === 32) {
+                continue
+            }
+            const isDigit = (b >= 48 && b <= 57) || (b >= 65 && b <= 70) || (b >= 97 && b <= 102)
+            if (!isDigit) {
+                return false
+            }
+            count++
+        }
+        return count > 0 && count % 2 === 0
+    }
+
     function readFileContent(file) {
         const reader = new FileReader()
         return new Promise((resolve, reject) => {
-            reader.onload = event => resolve(event.target.result)
             reader.onerror = error => reject(error)
-            reader.readAsText(file)
+            reader.onload = event => {
+                const bytes = new Uint8Array(event.target.result)
+                if (ishex.checked) {
+                    if (isHexText(bytes)) {
+                        resolve(new TextDecoder().decode(bytes))
+                    } else {
+                        resolve(bytesToHex(bytes))
+                    }
+                } else {
+                    resolve(new TextDecoder().decode(bytes))
+                }
+            }
+            reader.readAsArrayBuffer(file)
         })
     }
 </script>
 </html>
+
