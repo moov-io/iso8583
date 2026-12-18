@@ -1,78 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797504707999,
+  "lastUpdate": 1797589531822,
   "repoUrl": "https://github.com/moov-io/iso8583",
   "entries": {
     "moov-io/iso8583": [
-      {
-        "commit": {
-          "author": {
-            "name": "renovate[bot]",
-            "username": "renovate[bot]",
-            "email": "29139614+renovate[bot]@users.noreply.github.com"
-          },
-          "committer": {
-            "name": "GitHub",
-            "username": "web-flow",
-            "email": "noreply@github.com"
-          },
-          "id": "5899d826330a24330989e364bc6f5bca01b9f234",
-          "message": "chore(deps): update github/codeql-action action to v4.38.1 (#456)\n\nCo-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>",
-          "timestamp": "2026-09-18T19:12:06Z",
-          "url": "https://github.com/moov-io/iso8583/commit/5899d826330a24330989e364bc6f5bca01b9f234"
-        },
-        "date": 1789984056829,
-        "tool": "go",
-        "benches": [
-          {
-            "name": "BenchmarkMarshaling",
-            "value": 29642,
-            "unit": "ns/op\t   13680 B/op\t     275 allocs/op",
-            "extra": "40072 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - ns/op",
-            "value": 29642,
-            "unit": "ns/op",
-            "extra": "40072 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - B/op",
-            "value": 13680,
-            "unit": "B/op",
-            "extra": "40072 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - allocs/op",
-            "value": 275,
-            "unit": "allocs/op",
-            "extra": "40072 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking",
-            "value": 20485,
-            "unit": "ns/op\t   14784 B/op\t     286 allocs/op",
-            "extra": "56083 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - ns/op",
-            "value": 20485,
-            "unit": "ns/op",
-            "extra": "56083 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - B/op",
-            "value": 14784,
-            "unit": "B/op",
-            "extra": "56083 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - allocs/op",
-            "value": 286,
-            "unit": "allocs/op",
-            "extra": "56083 times\n4 procs"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -6300,6 +6230,76 @@ window.BENCHMARK_DATA = {
             "value": 285,
             "unit": "allocs/op",
             "extra": "64915 times\n2 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Suyash Sapkal",
+            "username": "SuyashSapkal",
+            "email": "53596728+SuyashSapkal@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "e1a24d2038180db2181c2d9f86d5085f8c4523f6",
+          "message": "Adds browser-based ISO 8583 parsing and message generation using Go WebAssembly. (#498)\n\n* update: added the webui for iso8583\n\n* docs/webui: link to testdata as well\n\n* docs: link web UI and rebuild WASM on release\n\nPoint README and docs at the GitHub Pages web UI, serve docs/ as a static\nsite, and rebuild iso8583.wasm on version tags the way moov-io/ach does.\n\n* fix(webui): address CodeRabbit findings\n\nRecover adapter panics, validate specs before NewMessage, keep trailing\nbytes, reject non-UTF-8 packed text, and harden the page against native\nform submit, stale file reads, and clicks before WASM is ready.\n\n* ci: open a webui wasm PR on release\n\nThe default-branch ruleset requires a pull request. Rebuild WASM from the\ntag and open chore/webui-$tag against master. dist-webui only commits\nwhen the index has changes.\n\n---------\n\nCo-authored-by: Adam Shannon <adamkshannon@gmail.com>",
+          "timestamp": "2026-12-16T19:51:58Z",
+          "url": "https://github.com/moov-io/iso8583/commit/e1a24d2038180db2181c2d9f86d5085f8c4523f6"
+        },
+        "date": 1797589531210,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkMarshaling",
+            "value": 28075.5,
+            "unit": "ns/op\t13680 B/op\t275 allocs/op",
+            "extra": "43180 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - ns/op",
+            "value": 28075.5,
+            "unit": "ns/op",
+            "extra": "43180 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - B/op",
+            "value": 13680,
+            "unit": "B/op",
+            "extra": "43180 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - allocs/op",
+            "value": 275,
+            "unit": "allocs/op",
+            "extra": "43180 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking",
+            "value": 18226,
+            "unit": "ns/op\t13872 B/op\t285 allocs/op",
+            "extra": "65732 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - ns/op",
+            "value": 18226,
+            "unit": "ns/op",
+            "extra": "65732 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - B/op",
+            "value": 13872,
+            "unit": "B/op",
+            "extra": "65732 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - allocs/op",
+            "value": 285,
+            "unit": "allocs/op",
+            "extra": "65732 times\n2 procs"
           }
         ]
       }
