@@ -106,7 +106,6 @@ jobs:
   webui:
     permissions:
       contents: write
-      pull-requests: write
     name: WebUI
     needs: [testing, create_release]
     runs-on: ubuntu-latest
@@ -118,51 +117,22 @@ jobs:
         cache: false
       id: go
 
-    - name: Check out code into the Go module directory
+    - name: Check out code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        fetch-depth: 0
         persist-credentials: false
 
-    - name: Configure git remote
+    - name: Switch to master
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         REPO: ${{ github.repository }}
       run: |
         git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
-        git fetch origin master
+        git fetch origin
+        git checkout master
 
-    - name: Build WebUI
-      run: make build-webui
-
-    - name: Open PR if assets changed
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        TAG: ${{ github.ref_name }}
-        REPO: ${{ github.repository }}
-      run: |
-        set -euo pipefail
-        git config user.name "moov-bot"
-        git config user.email "oss@moov.io"
-        assets="${RUNNER_TEMP}/webui-assets"
-        mkdir -p "$assets"
-        cp ./docs/webui/assets/wasm_exec.js ./docs/webui/assets/iso8583.wasm "$assets/"
-        git restore --worktree --staged -- ./docs/webui/assets/wasm_exec.js ./docs/webui/assets/iso8583.wasm || true
-        branch="chore/webui-${TAG}"
-        git switch -C "$branch" origin/master
-        mkdir -p ./docs/webui/assets
-        cp "$assets/wasm_exec.js" "$assets/iso8583.wasm" ./docs/webui/assets/
-        git add ./docs/webui/assets/wasm_exec.js ./docs/webui/assets/iso8583.wasm
-        if git diff --cached --quiet; then
-          echo "No web UI asset changes"
-          exit 0
-        fi
-        git commit -m "chore: update webui wasm for ${TAG}"
-        git push -u origin "$branch"
-        gh pr create --repo "$REPO" --base master --head "$branch" \
-          --title "chore: update webui wasm for ${TAG}" \
-          --body "Rebuilds the in-browser WASM bundle for ${TAG}. Merge to publish https://moov-io.github.io/iso8583/webui/." \
-          || gh pr view "$branch" --repo "$REPO" --json url --jq .url
+    - name: Distribute
+      run: make dist-webui
 
   docker:
     # temporarily skip the creation of docker image with fuzz testing
