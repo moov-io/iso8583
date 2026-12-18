@@ -12,9 +12,15 @@ import (
 
 const (
 	sessionControlIndicator = byte('2')
-	MaxMessageLength        = 2048
+	// MaxMessageLength is the largest message length VMLH writes or reads.
+	MaxMessageLength = 2048
 )
 
+// VMLH is the 4 byte Visa Message Length Header: a 2 byte big-endian message
+// length followed by 2 more bytes. WriteTo writes those two bytes as zeros;
+// ReadFrom sets IsSessionControl from the high nibble of the fourth byte.
+// SetLength returns an error for lengths above 65535, so VMLH does not satisfy
+// the Header interface.
 type VMLH struct {
 	Len uint16
 
@@ -24,6 +30,7 @@ type VMLH struct {
 	IsSessionControl bool
 }
 
+// NewVMLHeader returns an empty VMLH header.
 func NewVMLHeader() *VMLH {
 	return &VMLH{}
 }
