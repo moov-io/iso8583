@@ -129,7 +129,13 @@ func (f *Hex) Unmarshal(v interface{}) error {
 			str, _ := f.String()
 			val.SetString(str)
 		case reflect.Slice:
-			buf, _ := f.Bytes()
+			if val.Type().Elem().Kind() != reflect.Uint8 {
+				return fmt.Errorf("hex data can only be unmarshaled into []byte, got %s", val.Type())
+			}
+			buf, err := f.Bytes()
+			if err != nil {
+				return utils.NewSafeErrorf(err, "converting hex field into bytes")
+			}
 			val.SetBytes(buf)
 		default:
 			return fmt.Errorf("unsupported reflect.Value type: %s", val.Kind())
@@ -137,7 +143,11 @@ func (f *Hex) Unmarshal(v interface{}) error {
 	case *string:
 		*val, _ = f.String()
 	case *[]byte:
-		*val, _ = f.Bytes()
+		buf, err := f.Bytes()
+		if err != nil {
+			return utils.NewSafeErrorf(err, "converting hex field into bytes")
+		}
+		*val = buf
 	case *Hex:
 		val.value = f.value
 	default:
