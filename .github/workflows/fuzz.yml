@@ -25,6 +25,7 @@ jobs:
           - "go test . -run=^$ -fuzz=^FuzzUnpackPackSpec87ASCII$ -fuzztime 10m -timeout 20m"
           - "go test . -run=^$ -fuzz=^FuzzMessageScanner$ -fuzztime 10m -timeout 20m"
           - "go test . -run=^$ -fuzz=^FuzzUnpack$ -fuzztime 10m -timeout 20m"
+          - "go test ./field -run=^$ -fuzz=^FuzzFieldUnpackPack$ -fuzztime 10m -timeout 20m"
           - "go test ./encoding -run=^$ -fuzz=^FuzzDecodeASCII$ -fuzztime 10m -timeout 20m"
           - "go test ./encoding -run=^$ -fuzz=^FuzzDecodeBCD$ -fuzztime 10m -timeout 20m"
           - "go test ./encoding -run=^$ -fuzz=^FuzzDecodeLBCD$ -fuzztime 10m -timeout 20m"
