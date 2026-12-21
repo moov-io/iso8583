@@ -317,8 +317,8 @@ func (f *Composite) Unpack(data []byte) (int, error) {
 		return offset, nil
 	}
 
-	if offset+dataLen > len(data) {
-		return 0, fmt.Errorf("not enough data to unpack, expected: %d, got: %d", offset+dataLen, len(data))
+	if dataLen < 0 || dataLen > len(data)-offset {
+		return 0, fmt.Errorf("not enough data to unpack: need %d, have %d", dataLen, len(data)-offset)
 	}
 
 	// data is stripped of the prefix before it is provided to unpack().

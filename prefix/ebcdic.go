@@ -56,6 +56,10 @@ func (p *ebcdicVarPrefixer) DecodeLength(maxLen int, data []byte) (int, int, err
 		return 0, 0, err
 	}
 
+	if dataLen < 0 {
+		return 0, 0, fmt.Errorf(invalidLength, dataLen)
+	}
+
 	if dataLen > maxLen {
 		return 0, 0, fmt.Errorf(dataLengthIsLargerThanMax, dataLen, maxLen)
 	}
