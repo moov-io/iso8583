@@ -92,3 +92,11 @@ func TestEBCDICFixedPrefixer_EncodeLengthValidation(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "field length: 6 should be fixed: 8")
 }
+
+func TestEBCDICVarPrefixer_DecodeLengthRejectsNegativeLength(t *testing.T) {
+	length, read, err := EBCDIC.LL.DecodeLength(20, []byte{0x60, 0xf4})
+
+	require.EqualError(t, err, "invalid length: -4")
+	require.Zero(t, length)
+	require.Zero(t, read)
+}

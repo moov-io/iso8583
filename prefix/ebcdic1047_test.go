@@ -426,3 +426,11 @@ func TestEBCDIC1047PrefixersInspect(t *testing.T) {
 	require.Equal(t, "EBCDIC1047.LLL", EBCDIC1047.LLL.Inspect())
 	require.Equal(t, "EBCDIC1047.LLLL", EBCDIC1047.LLLL.Inspect())
 }
+
+func TestEBCDIC1047Prefixer_DecodeLengthRejectsNegativeLength(t *testing.T) {
+	length, read, err := EBCDIC1047.LL.DecodeLength(20, []byte{0x60, ebcdic1047_4})
+
+	require.EqualError(t, err, "invalid length: -4")
+	require.Zero(t, length)
+	require.Zero(t, read)
+}

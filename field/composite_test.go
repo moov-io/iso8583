@@ -2374,3 +2374,69 @@ var (
 		},
 	}
 )
+
+func TestCompositeUnpack_DecodedLengthOutOfRange(t *testing.T) {
+	tests := []struct {
+		desc   string
+		pref   prefix.Prefixer
+		length int
+		data   []byte
+		err    string
+	}{
+		{
+			desc:   "negative EBCDIC length",
+			pref:   prefix.EBCDIC.LL,
+			length: 20,
+			data:   []byte{0x60, 0xf4, 'a', 'b', 'c', 'd', 'e', 'f'},
+			err:    "failed to decode length: invalid length: -4",
+		},
+		{
+			desc:   "negative EBCDIC 1047 length",
+			pref:   prefix.EBCDIC1047.LL,
+			length: 20,
+			data:   []byte{0x60, 0xf4, 'a', 'b', 'c', 'd', 'e', 'f'},
+			err:    "failed to decode length: invalid length: -4",
+		},
+		{
+			desc:   "BER-TLV length that wraps to a negative int",
+			pref:   prefix.BerTLV,
+			length: 255,
+			data:   []byte{0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
+			err:    "not enough data to unpack",
+		},
+		{
+			desc:   "BER-TLV length larger than the data without a max length",
+			pref:   prefix.BerTLV,
+			length: 0,
+			data:   []byte{0x88, 0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
+			err:    "not enough data to unpack",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.desc, func(t *testing.T) {
+			composite := NewComposite(&Spec{
+				Length: tt.length,
+				Pref:   tt.pref,
+				Tag: &TagSpec{
+					Length: 2,
+					Enc:    encoding.ASCII,
+					Sort:   sort.StringsByInt,
+				},
+				Subfields: map[string]Field{
+					"01": NewString(&Spec{
+						Length: 3,
+						Enc:    encoding.ASCII,
+						Pref:   prefix.ASCII.Fixed,
+					}),
+				},
+			})
+
+			require.NotPanics(t, func() {
+				read, err := composite.Unpack(tt.data)
+				require.ErrorContains(t, err, tt.err)
+				require.Zero(t, read)
+			})
+		})
+	}
+}

@@ -317,7 +317,7 @@ func (f *Composite) Unpack(data []byte) (int, error) {
 		return offset, nil
 	}
 
-	if offset+dataLen > len(data) {
+	if dataLen < 0 || dataLen > len(data)-offset {
 		return 0, fmt.Errorf("not enough data to unpack, expected: %d, got: %d", offset+dataLen, len(data))
 	}
 
