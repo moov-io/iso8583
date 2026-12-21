@@ -52,6 +52,14 @@ func TestBCD(t *testing.T) {
 		require.Error(t, err)
 		require.EqualError(t, err, "failed to perform BCD decoding")
 		require.ErrorIs(t, err, bcd.ErrBadBCD)
+
+		res, read, err = BCD.Decode([]byte{0x12, 0x34}, 0)
+		require.NoError(t, err)
+		require.Empty(t, res)
+		require.Equal(t, 0, read)
+
+		_, _, err = BCD.Decode([]byte{0x12, 0x34}, -1)
+		require.EqualError(t, err, "length should be positive, got -1")
 	})
 
 	t.Run("Encode", func(t *testing.T) {
