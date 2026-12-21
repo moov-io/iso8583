@@ -159,6 +159,10 @@ func (f *Track3) unpack(raw []byte) error {
 }
 
 func (f *Track3) pack() ([]byte, error) {
+	if f.FormatCode == "" && f.PrimaryAccountNumber == "" && f.DiscretionaryData == "" {
+		return []byte{}, nil
+	}
+
 	raw := fmt.Sprintf(track3Format, f.FormatCode, f.PrimaryAccountNumber, f.DiscretionaryData)
 	return []byte(raw), nil
 }
