@@ -14,6 +14,68 @@ import (
 	"github.com/moov-io/iso8583/sort"
 )
 
+func TestSpec87ASCIIPrimaryBitmap(t *testing.T) {
+	message := iso8583.NewMessage(Spec87ASCII)
+	message.MTI("0100")
+	if err := message.Field(2, "4111111111111111"); err != nil {
+		t.Fatalf("setting field 2: %v", err)
+	}
+	if err := message.Field(11, "123456"); err != nil {
+		t.Fatalf("setting field 11: %v", err)
+	}
+
+	packed, err := message.Pack()
+	if err != nil {
+		t.Fatalf("packing message: %v", err)
+	}
+
+	const expectedPrefix = "01004020000000000000"
+	if len(packed) < len(expectedPrefix) || string(packed[:len(expectedPrefix)]) != expectedPrefix {
+		t.Fatalf("packed message does not start with a 16-character primary bitmap: %q", packed)
+	}
+
+	decoded := iso8583.NewMessage(Spec87ASCII)
+	if err := decoded.Unpack(packed); err != nil {
+		t.Fatalf("unpacking packed message: %v", err)
+	}
+	for id, want := range map[int]string{2: "4111111111111111", 11: "123456"} {
+		got, err := decoded.GetString(id)
+		if err != nil {
+			t.Fatalf("getting field %d: %v", id, err)
+		}
+		if got != want {
+			t.Errorf("field %d = %q, want %q", id, got, want)
+		}
+	}
+}
+
+func TestSpec87ASCIIUnpackStandardPrimaryBitmap(t *testing.T) {
+	wire := []byte("01007000000000800000" +
+		"164111111111111111" +
+		"000000" +
+		"000000001000" +
+		"TERM0001")
+	message := iso8583.NewMessage(Spec87ASCII)
+	if err := message.Unpack(wire); err != nil {
+		t.Fatalf("unpacking standard primary-bitmap message: %v", err)
+	}
+
+	for id, want := range map[int]string{
+		2:  "4111111111111111",
+		3:  "000000",
+		4:  "000000001000",
+		41: "TERM0001",
+	} {
+		got, err := message.GetString(id)
+		if err != nil {
+			t.Fatalf("getting field %d: %v", id, err)
+		}
+		if got != want {
+			t.Errorf("field %d = %q, want %q", id, got, want)
+		}
+	}
+}
+
 func TestBuilder(t *testing.T) {
 	asciiJson, err := ExportJSON(Spec87ASCII)
 	require.NoError(t, err)
