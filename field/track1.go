@@ -205,6 +205,11 @@ func (f *Track1) unpack(raw []byte) error {
 }
 
 func (f *Track1) pack() ([]byte, error) {
+	if f.FormatCode == "" && f.PrimaryAccountNumber == "" && f.Name == "" && f.ExpirationDate == nil &&
+		f.ServiceCode == "" && f.DiscretionaryData == "" {
+		return []byte{}, nil
+	}
+
 	name := f.Name
 	if len(f.Name) > 1 && f.FixedLength {
 		// limit Name to 26 runes and padd with spaces on the right
