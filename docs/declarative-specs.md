@@ -182,9 +182,10 @@ the serial number is ASCII text, and the amount is hex digits.
 
 Be careful with these two points:
 
-- Go and the document use different names for one encoding. Go uses
-  `BytesToASCIIHex`. The document uses `HexToASCII`. The lists below give the
-  names for the document, not the Go identifiers.
+- Go and the document use different names for some encodings. The lists
+  below give the names for the document, not the Go identifiers. The table
+  under [Go names and document names](#go-names-and-document-names) gives
+  both names.
 - The order of the subfields in the file is not the packing order. The `sort`
   key sets the packing order. For this reason, a `tag` block must have `sort`.
   If it does not, the import fails.
@@ -229,8 +230,16 @@ values against the lists below.
 
 A document gives the name of a sort function. It cannot contain the function.
 Thus a document can only use a sort function that the importer knows. If a
-dialect needs a different order, register the sort function, or keep the spec
-in Go.
+dialect needs a different order, add the function to the exported map before
+you import the document:
+
+```go
+specs.SortExtToInt["MySort"] = mySort
+
+spec, err := specs.ImportYAML(raw)
+```
+
+Or keep the spec in Go.
 
 ### Go names and document names
 
@@ -258,8 +267,10 @@ dialect stays close to a standard spec while its differences stay in
 version history:
 
 1. Export the base: `specs.ExportYAML(specs.Spec87ASCII)`.
-2. Copy the fields that differ into your own file, keeping the shape the
-   importer accepts.
+2. Keep the full exported file and edit only the fields that differ, keeping
+   the shape the importer accepts. `ImportYAML` does not merge a partial file
+   over the base: a file with only the fields that differ gives a partial
+   spec.
 3. Load the file at runtime with `specs.ImportYAML`.
 
 The result is a full spec. The same binary loads the old and the new
@@ -287,10 +298,11 @@ require.NoError(t, err)
 
 That test covers the spec document. It does not cover the wire: packing a
 message and unpacking it again only round-trips for compatible encoding
-and prefix combinations. `String` with `Hex.Fixed` is one combination
-that does not round-trip (see issue #326): `Pack` writes twice-encoded
-bytes while `Unpack` reads single-encoded bytes. An `adapters` package
-for these specs is under discussion in PR #476.
+and prefix combinations. A `String` field with `enc: HexToASCII` (Go value
+`encoding.BytesToASCIIHex`) and `prefix: Hex.Fixed` is one combination that
+does not round-trip: `Pack` writes twice-encoded bytes while `Unpack` reads
+single-encoded bytes. That is issue #475. An `adapters` package for such
+specs is under discussion in PR #476.
 
 ## What a document cannot carry
 
