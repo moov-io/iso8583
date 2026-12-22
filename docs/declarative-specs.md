@@ -234,10 +234,13 @@ dialect needs a different order, add the function to the exported map before
 you import the document:
 
 ```go
-specs.SortExtToInt["MySort"] = mySort
+specs.SortExtToInt["mySort"] = mySort
 
 spec, err := specs.ImportYAML(raw)
 ```
+
+The key must be the Go name of the function, so `ExportYAML` can find it
+again.
 
 Or keep the spec in Go.
 
@@ -311,7 +314,9 @@ document cannot contain these items:
 
 - A custom field type.
 - A custom encoder.
-- A sort function that is not `Strings`, `StringsByInt` or `StringsByHex`.
+- A sort function that you have not added to `specs.SortExtToInt` before
+  import. The built-in `Strings`, `StringsByInt` and `StringsByHex` are always
+  in the map.
 
 If your spec uses one of these items, keep the spec in Go.
 
