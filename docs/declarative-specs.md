@@ -241,14 +241,8 @@ specs.SortExtToInt["mySort"] = mySort
 spec, err := specs.ImportYAML(raw)
 ```
 
-The key can be any name, and the document uses the same name. Do not reuse a
-built-in name: a key that already exists is replaced for later imports in the
-same process. For a full round trip, use a named, non-generic top-level
-function and register it under its Go name. `ExportYAML` writes the name Go
-reports for the function; a bound method (for example `Sort-fm`) or an
-instantiated generic function reports a different name, so wrap it.
-
-Or keep the spec in Go.
+The key is the name the document uses. Use a named top-level function, and do
+not replace a built-in name. Or keep the spec in Go.
 
 ### Go names and document names
 
