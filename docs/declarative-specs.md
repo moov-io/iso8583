@@ -232,8 +232,14 @@ lists below.
 
 A document gives the name of a sort function. It cannot contain the function.
 Thus a document can name only a sort function that is present in
-`specs.SortExtToInt`. If a dialect needs a different order, keep the spec in
-Go.
+`specs.SortExtToInt`. If a dialect needs a different order, add the function
+to the map before you import the document, or keep the spec in Go:
+
+```go
+specs.SortExtToInt["mySort"] = mySort
+
+spec, err := specs.ImportYAML(raw)
+```
 
 ### Go names and document names
 
