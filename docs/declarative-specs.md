@@ -231,8 +231,9 @@ lists below.
 `Strings`, `StringsByInt`, `StringsByHex`
 
 A document gives the name of a sort function. It cannot contain the function.
-Thus a document can only use a sort function that the importer knows. If a
-dialect needs a different order, keep the spec in Go.
+Thus a document can name only a sort function that is present in
+`specs.SortExtToInt`. If a dialect needs a different order, keep the spec in
+Go.
 
 ### Go names and document names
 
@@ -293,9 +294,9 @@ That test covers the spec document. It does not cover the wire: packing a
 message and unpacking it again only round-trips for compatible encoding
 and prefix combinations. A `String` field with `enc: HexToASCII` (Go value
 `encoding.BytesToASCIIHex`) and `prefix: Hex.Fixed` is one combination that
-does not round-trip: `Pack` writes twice-encoded bytes while `Unpack` reads
-single-encoded bytes. That is issue #475. An `adapters` package for such
-specs is under discussion in PR #476.
+does not round-trip: `Pack` writes 4 × Length bytes while `Unpack` consumes
+2 × Length bytes. That is issue #475. An `adapters` package for such specs is
+under discussion in PR #476.
 
 ## What a document cannot carry
 
@@ -304,7 +305,7 @@ document cannot contain these items:
 
 - A custom field type.
 - A custom encoder.
-- A sort function that is not `Strings`, `StringsByInt` or `StringsByHex`.
+- A sort function that is not present in `specs.SortExtToInt`.
 
 If your spec uses one of these items, keep the spec in Go.
 
