@@ -30,6 +30,11 @@ WASM_124=$(GOROOT_PATH)/lib/wasm/wasm_exec.js
 WASM_123=$(GOROOT_PATH)/misc/wasm/wasm_exec.js
 TARGET_DIR=./docs/webui/assets
 
+# The web UI shows the version it was built from: the tag for a build at a
+# release tag, and the full output of git describe for any other build, so a
+# development build never shows the last release as its version.
+WEBUI_VERSION ?= $(shell git describe --tags --always)
+
 .PHONY: build-webui
 build-webui:
 	@if [ -f "$(WASM_124)" ]; then \
@@ -37,7 +42,7 @@ build-webui:
 	else \
 		cp "$(WASM_123)" "$(TARGET_DIR)/wasm_exec.js"; \
 	fi
-	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(VERSION)" -o $(TARGET_DIR)/iso8583.wasm ./docs/webui/
+	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(WEBUI_VERSION)" -o $(TARGET_DIR)/iso8583.wasm ./docs/webui/
 
 .PHONY: dist-webui
 dist-webui: build-webui
