@@ -202,8 +202,10 @@ error message gives the field that has the value.
 
 The importer does not reject an unknown `padding.type` on a field, or an unknown
 `tag.enc`. It ignores the value, and the spec has no padder or no tag encoding.
-The failure then shows at runtime instead of at import, so check these two
-values against the lists below.
+A field with no padder can pack without padding and fail a length check. A
+composite with a tag length but no tag encoding fails the import. With a tag
+length of zero it packs without the tags. Check these two values against the
+lists below.
 
 **`type`**
 
