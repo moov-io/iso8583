@@ -232,17 +232,7 @@ lists below.
 
 A document gives the name of a sort function. It cannot contain the function.
 Thus a document can only use a sort function that the importer knows. If a
-dialect needs a different order, add the function to the exported map before
-you import the document:
-
-```go
-specs.SortExtToInt["mySort"] = mySort
-
-spec, err := specs.ImportYAML(raw)
-```
-
-The key is the name the document uses. Use a named top-level function, and do
-not replace a built-in name. Or keep the spec in Go.
+dialect needs a different order, keep the spec in Go.
 
 ### Go names and document names
 
@@ -314,9 +304,7 @@ document cannot contain these items:
 
 - A custom field type.
 - A custom encoder.
-- A sort function that you have not added to `specs.SortExtToInt` before
-  import. The built-in `Strings`, `StringsByInt` and `StringsByHex` are always
-  in the map.
+- A sort function that is not `Strings`, `StringsByInt` or `StringsByHex`.
 
 If your spec uses one of these items, keep the spec in Go.
 
