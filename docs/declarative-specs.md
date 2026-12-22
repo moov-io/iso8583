@@ -241,12 +241,12 @@ specs.SortExtToInt["mySort"] = mySort
 spec, err := specs.ImportYAML(raw)
 ```
 
-The key must be the Go name of a named, non-generic top-level function. Do not
-reuse a built-in name: a key that already exists is replaced for later imports
-in the same process. `ExportYAML` writes the name Go reports for the function.
-A bound method (for example `Sort-fm`) or an instantiated generic function
-does not report the name you register, so wrap it in a named, non-generic
-function.
+The key can be any name, and the document uses the same name. Do not reuse a
+built-in name: a key that already exists is replaced for later imports in the
+same process. For a full round trip, use a named, non-generic top-level
+function and register it under its Go name. `ExportYAML` writes the name Go
+reports for the function; a bound method (for example `Sort-fm`) or an
+instantiated generic function reports a different name, so wrap it.
 
 Or keep the spec in Go.
 
