@@ -62,11 +62,32 @@ func versionOf(version string, settings []debug.BuildSetting) buildVersion {
 	return buildVersion{Text: text, Title: title}
 }
 
+// sourceModified is "true" or "false" when make sets it. The build writes
+// its own output to docs/webui/assets, which git tracks, so Go would see a
+// modified tree on a clean release checkout. make checks the tree without
+// that folder and sets this value, and it replaces vcs.modified.
+var sourceModified string
+
 // currentVersion is the version of this build.
 func currentVersion() buildVersion {
 	var settings []debug.BuildSetting
 	if info, ok := debug.ReadBuildInfo(); ok {
 		settings = info.Settings
 	}
-	return versionOf(iso8583.Version, settings)
+	return versionOf(iso8583.Version, withSourceModified(settings, sourceModified))
+}
+
+// withSourceModified gives the settings with vcs.modified set to modified,
+// or the settings unchanged when modified is empty.
+func withSourceModified(settings []debug.BuildSetting, modified string) []debug.BuildSetting {
+	if modified == "" {
+		return settings
+	}
+	out := make([]debug.BuildSetting, 0, len(settings)+1)
+	for _, s := range settings {
+		if s.Key != "vcs.modified" {
+			out = append(out, s)
+		}
+	}
+	return append(out, debug.BuildSetting{Key: "vcs.modified", Value: modified})
 }

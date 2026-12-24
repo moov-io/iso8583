@@ -30,3 +30,14 @@ func TestVersionOf(t *testing.T) {
 	v = versionOf("dev", nil)
 	require.Equal(t, "development build", v.Text)
 }
+
+// make replaces vcs.modified with its own check, which leaves out the
+// assets that the build writes.
+func TestWithSourceModified(t *testing.T) {
+	modified := []debug.BuildSetting{{Key: "vcs.revision", Value: "13b80a0e"}, {Key: "vcs.modified", Value: "true"}}
+	require.Equal(t, modified, withSourceModified(modified, ""))
+	clean := withSourceModified(modified, "false")
+	require.True(t, versionOf("v0.27.0", clean).Release)
+	require.False(t, versionOf("v0.27.0", withSourceModified(clean, "true")).Release)
+	require.Equal(t, "true", modified[1].Value, "the settings are not changed in place")
+}

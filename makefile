@@ -34,6 +34,9 @@ TARGET_DIR=./docs/webui/assets
 # release tag, and the full output of git describe for any other build, so a
 # development build never shows the last release as its version.
 WEBUI_VERSION ?= $(shell git describe --tags --always)
+# The build writes docs/webui/assets, which git tracks. The page decides if
+# the build is a release from this check, which leaves that folder out.
+WEBUI_MODIFIED ?= $(shell if [ -n "$$(git status --porcelain -- . ':(exclude)docs/webui/assets' 2>/dev/null)" ]; then echo true; else echo false; fi)
 
 .PHONY: build-webui
 build-webui:
@@ -42,7 +45,7 @@ build-webui:
 	else \
 		cp "$(WASM_123)" "$(TARGET_DIR)/wasm_exec.js"; \
 	fi
-	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(WEBUI_VERSION)" -o $(TARGET_DIR)/iso8583.wasm ./docs/webui/
+	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(WEBUI_VERSION) -X main.sourceModified=$(WEBUI_MODIFIED)" -o $(TARGET_DIR)/iso8583.wasm ./docs/webui/
 
 .PHONY: dist-webui
 dist-webui: build-webui

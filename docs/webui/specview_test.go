@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"math"
 	"testing"
 
 	"github.com/moov-io/iso8583"
@@ -366,4 +368,33 @@ func TestSpecViewPositionsUseWireSize(t *testing.T) {
 	}
 	require.Equal(t, "1-2", positions["48.1"])
 	require.Equal(t, "3-4", positions["48.2"])
+}
+
+// The computed sizes match what the encoders write.
+func TestWireSizeMatchesEncoders(t *testing.T) {
+	for name, enc := range specs.EncodingsExtToInt {
+		for n := 1; n <= 9; n++ {
+			size, ok := wireSize(&fieldDoc{Length: n, Enc: name, Prefix: "ASCII.Fixed"})
+			out, err := enc.Encode(bytes.Repeat([]byte("0"), n))
+			if name == "BerTLVTag" || err != nil {
+				require.False(t, ok, "%s %d", name, n)
+				continue
+			}
+			require.True(t, ok, "%s %d", name, n)
+			require.Equal(t, len(out), size, "%s %d", name, n)
+		}
+	}
+}
+
+// A huge declared length gives no positions and allocates nothing.
+func TestWireSizeHugeLength(t *testing.T) {
+	size, ok := wireSize(&fieldDoc{Length: 1 << 30, Enc: "ASCII", Prefix: "ASCII.Fixed"})
+	require.True(t, ok)
+	require.Equal(t, 1<<30, size)
+	_, ok = wireSize(&fieldDoc{Length: math.MaxInt, Enc: "HexToASCII", Prefix: "ASCII.Fixed"})
+	require.False(t, ok)
+	allocs := testing.AllocsPerRun(10, func() {
+		wireSize(&fieldDoc{Length: 1 << 30, Enc: "BCD", Prefix: "BCD.Fixed"})
+	})
+	require.Zero(t, allocs)
 }

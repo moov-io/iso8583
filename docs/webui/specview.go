@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -172,7 +172,7 @@ func appendRows(rows *[]specRow, fields map[string]*fieldDoc, parent string, dep
 		}
 		positions := ""
 		if known {
-			if size, ok := wireSize(f); ok {
+			if size, ok := wireSize(f); ok && size <= math.MaxInt-next {
 				positions = fmt.Sprintf("%d-%d", next, next+size-1)
 				next += size
 			} else {
@@ -207,21 +207,31 @@ func appendRows(rows *[]specRow, fields map[string]*fieldDoc, parent string, dep
 
 // wireSize is the number of bytes that a fixed-length field takes on the
 // wire. The length of a field counts its value before encoding, so the
-// encoder gives the size: 4 BCD digits take 2 bytes, and 4 bytes in
-// HexToASCII take 8 characters.
+// encoding sets the size: 4 BCD digits take 2 bytes, and 4 bytes in
+// HexToASCII take 8 characters. The size is computed, not measured, because
+// a spec may declare any length.
 func wireSize(f *fieldDoc) (int, bool) {
 	if f.Length <= 0 || (f.Prefix != "" && !strings.HasSuffix(f.Prefix, ".Fixed")) {
 		return 0, false
 	}
-	enc, ok := specs.EncodingsExtToInt[f.Enc]
-	if !ok || enc == nil {
-		return f.Length, f.Enc == ""
+	n := f.Length
+	switch f.Enc {
+	case "", "ASCII", "Binary", "EBCDIC", "EBCDIC1047":
+		return n, true
+	case "BCD", "LBCD":
+		return n/2 + n%2, true
+	case "HexToASCII":
+		if n > math.MaxInt/2 {
+			return 0, false
+		}
+		return 2 * n, true
+	case "ASCIIToHex":
+		if n%2 != 0 {
+			return 0, false
+		}
+		return n / 2, true
 	}
-	out, err := enc.Encode(bytes.Repeat([]byte("0"), f.Length))
-	if err != nil {
-		return 0, false
-	}
-	return len(out), true
+	return 0, false
 }
 
 // sortedKeys orders the keys with the named sort function of the library,
