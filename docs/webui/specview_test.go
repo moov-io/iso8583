@@ -346,3 +346,24 @@ func TestSpecViewPositionsFollowSort(t *testing.T) {
 	require.Equal(t, "1-2", positions["48.10"])
 	require.Equal(t, "3-3", positions["48.2"])
 }
+
+// Positions count bytes on the wire: 4 BCD digits take 2 bytes.
+func TestSpecViewPositionsUseWireSize(t *testing.T) {
+	spec := `{"name":"Mixed","fields":{
+		"0":{"type":"String","length":4,"description":"MTI","enc":"ASCII","prefix":"ASCII.Fixed"},
+		"1":{"type":"Bitmap","length":8,"description":"Bitmap","enc":"Binary","prefix":"Binary.Fixed"},
+		"48":{"type":"Composite","length":4,"description":"Data","prefix":"Binary.Fixed","tag":{"sort":"StringsByInt"},
+			"subfields":{
+				"1":{"type":"Numeric","length":4,"description":"Digits","enc":"BCD","prefix":"BCD.Fixed"},
+				"2":{"type":"String","length":2,"description":"Text","enc":"ASCII","prefix":"ASCII.Fixed"}}}}}`
+	out, err := toSpecView(customSpecName, spec, "", false)
+	require.NoError(t, err)
+	var view specView
+	require.NoError(t, json.Unmarshal([]byte(out), &view))
+	positions := map[string]string{}
+	for _, row := range view.Rows {
+		positions[row.Path] = row.Positions
+	}
+	require.Equal(t, "1-2", positions["48.1"])
+	require.Equal(t, "3-4", positions["48.2"])
+}

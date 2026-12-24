@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -171,9 +172,9 @@ func appendRows(rows *[]specRow, fields map[string]*fieldDoc, parent string, dep
 		}
 		positions := ""
 		if known {
-			if f.Length > 0 && (f.Prefix == "" || strings.HasSuffix(f.Prefix, ".Fixed")) {
-				positions = fmt.Sprintf("%d-%d", next, next+f.Length-1)
-				next += f.Length
+			if size, ok := wireSize(f); ok {
+				positions = fmt.Sprintf("%d-%d", next, next+size-1)
+				next += size
 			} else {
 				known = false
 			}
@@ -202,6 +203,25 @@ func appendRows(rows *[]specRow, fields map[string]*fieldDoc, parent string, dep
 		}
 		appendRows(rows, f.Subfields, path, depth+1, layoutKey(f) == "positional", sortName)
 	}
+}
+
+// wireSize is the number of bytes that a fixed-length field takes on the
+// wire. The length of a field counts its value before encoding, so the
+// encoder gives the size: 4 BCD digits take 2 bytes, and 4 bytes in
+// HexToASCII take 8 characters.
+func wireSize(f *fieldDoc) (int, bool) {
+	if f.Length <= 0 || (f.Prefix != "" && !strings.HasSuffix(f.Prefix, ".Fixed")) {
+		return 0, false
+	}
+	enc, ok := specs.EncodingsExtToInt[f.Enc]
+	if !ok || enc == nil {
+		return f.Length, f.Enc == ""
+	}
+	out, err := enc.Encode(bytes.Repeat([]byte("0"), f.Length))
+	if err != nil {
+		return 0, false
+	}
+	return len(out), true
 }
 
 // sortedKeys orders the keys with the named sort function of the library,

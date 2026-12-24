@@ -26,11 +26,16 @@ var releaseTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
 
 // repoFileURL is where the page links the files of this repository that it
 // names: the file that defines a built-in spec, and the file of a sample. A
-// release build links the files at its tag, so they match the wasm.
+// release build links the files at its tag, so they match the wasm. Another
+// build, a release tag with uncommitted changes included, links master.
 func repoFileURL() string {
+	return repoFileURLFor(currentVersion())
+}
+
+func repoFileURLFor(v buildVersion) string {
 	ref := "master"
-	if releaseTag.MatchString(iso8583.Version) {
-		ref = iso8583.Version
+	if v.Release {
+		ref = v.Text
 	}
 	return "https://github.com/moov-io/iso8583/blob/" + ref + "/"
 }

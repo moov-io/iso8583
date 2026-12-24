@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -177,4 +178,10 @@ func TestRepoFileURL(t *testing.T) {
 		iso8583.Version = v
 		require.Equal(t, "https://github.com/moov-io/iso8583/blob/master/", repoFileURL(), v)
 	}
+
+	// A release tag built with uncommitted changes is not the release.
+	modified := []debug.BuildSetting{{Key: "vcs.revision", Value: "13b80a0e"}, {Key: "vcs.modified", Value: "true"}}
+	require.Equal(t, "https://github.com/moov-io/iso8583/blob/master/", repoFileURLFor(versionOf("v0.27.0", modified)))
+	clean := []debug.BuildSetting{{Key: "vcs.revision", Value: "13b80a0e"}, {Key: "vcs.modified", Value: "false"}}
+	require.Equal(t, "https://github.com/moov-io/iso8583/blob/v0.27.0/", repoFileURLFor(versionOf("v0.27.0", clean)))
 }

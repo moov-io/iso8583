@@ -1,14 +1,21 @@
 package main
 
-import "runtime/debug"
+import (
+	"runtime/debug"
+
+	"github.com/moov-io/iso8583"
+)
 
 // buildVersion says which library the page runs. A release build names its
 // tag and links the release. Another build is a development build: it names
 // the version it was given, if any, and the commit that it was built from.
 type buildVersion struct {
-	Text  string `json:"text"`
-	URL   string `json:"url,omitempty"`
-	Title string `json:"title"`
+	// Release is true for a build of a release tag with no uncommitted
+	// changes. Only such a build links the release and the files at its tag.
+	Release bool   `json:"release"`
+	Text    string `json:"text"`
+	URL     string `json:"url,omitempty"`
+	Title   string `json:"title"`
 }
 
 func versionOf(version string, settings []debug.BuildSetting) buildVersion {
@@ -25,9 +32,10 @@ func versionOf(version string, settings []debug.BuildSetting) buildVersion {
 	// at its tag: git describe gives the tag for both.
 	if releaseTag.MatchString(version) && modified != "true" {
 		return buildVersion{
-			Text:  version,
-			URL:   "https://github.com/moov-io/iso8583/releases/tag/" + version,
-			Title: "The page runs release " + version + " of the library.",
+			Release: true,
+			Text:    version,
+			URL:     "https://github.com/moov-io/iso8583/releases/tag/" + version,
+			Title:   "The page runs release " + version + " of the library.",
 		}
 	}
 	// A version such as v0.27.0-4-g13b80a0 from git describe already names
@@ -52,4 +60,13 @@ func versionOf(version string, settings []debug.BuildSetting) buildVersion {
 		title += "."
 	}
 	return buildVersion{Text: text, Title: title}
+}
+
+// currentVersion is the version of this build.
+func currentVersion() buildVersion {
+	var settings []debug.BuildSetting
+	if info, ok := debug.ReadBuildInfo(); ok {
+		settings = info.Settings
+	}
+	return versionOf(iso8583.Version, settings)
 }

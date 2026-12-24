@@ -4,10 +4,7 @@ package main
 
 import (
 	"fmt"
-	"runtime/debug"
 	"syscall/js"
-
-	"github.com/moov-io/iso8583"
 )
 
 // jsFunc wraps fn as a JS function taking (specName, specText, input, isHex).
@@ -53,15 +50,6 @@ func jsResult(fn func(specName, specText, input string, isHex bool) (string, err
 		}
 		return map[string]any{"ok": true, "value": out}
 	})
-}
-
-// currentVersion is the version of this build.
-func currentVersion() buildVersion {
-	var settings []debug.BuildSetting
-	if info, ok := debug.ReadBuildInfo(); ok {
-		settings = info.Settings
-	}
-	return versionOf(iso8583.Version, settings)
 }
 
 func main() {
