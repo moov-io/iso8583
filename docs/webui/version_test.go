@@ -23,6 +23,10 @@ func TestVersionOf(t *testing.T) {
 	require.Equal(t, "v0.27.0-4-g13b80a0+ (development build)", v.Text)
 	require.Contains(t, v.Title, "not committed")
 
+	v = versionOf("v0.27.0", []debug.BuildSetting{{Key: "vcs.revision", Value: "13b80a0c7e5d"}, {Key: "vcs.modified", Value: "true"}})
+	require.Equal(t, "v0.27.0+ (development build)", v.Text)
+	require.Empty(t, v.URL)
+
 	v = versionOf("dev", nil)
 	require.Equal(t, "development build", v.Text)
 }

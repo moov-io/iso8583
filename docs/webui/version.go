@@ -12,13 +12,6 @@ type buildVersion struct {
 }
 
 func versionOf(version string, settings []debug.BuildSetting) buildVersion {
-	if releaseTag.MatchString(version) {
-		return buildVersion{
-			Text:  version,
-			URL:   "https://github.com/moov-io/iso8583/releases/tag/" + version,
-			Title: "The page runs release " + version + " of the library.",
-		}
-	}
 	var revision, modified string
 	for _, s := range settings {
 		switch s.Key {
@@ -26,6 +19,15 @@ func versionOf(version string, settings []debug.BuildSetting) buildVersion {
 			revision = s.Value
 		case "vcs.modified":
 			modified = s.Value
+		}
+	}
+	// A tree with changes that are not committed is not the release, even
+	// at its tag: git describe gives the tag for both.
+	if releaseTag.MatchString(version) && modified != "true" {
+		return buildVersion{
+			Text:  version,
+			URL:   "https://github.com/moov-io/iso8583/releases/tag/" + version,
+			Title: "The page runs release " + version + " of the library.",
 		}
 	}
 	// A version such as v0.27.0-4-g13b80a0 from git describe already names

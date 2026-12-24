@@ -1,12 +1,16 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"testing"
 
+	"github.com/moov-io/iso8583"
 	"github.com/moov-io/iso8583/encoding"
 	"github.com/moov-io/iso8583/field"
 	"github.com/moov-io/iso8583/prefix"
+	moovsort "github.com/moov-io/iso8583/sort"
+	"github.com/moov-io/iso8583/specs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -265,4 +269,80 @@ func TestSpecViewTermsAndSource(t *testing.T) {
 	require.Equal(t, "Wire types", view.Terms[0].Group)
 
 	require.Contains(t, view.Source, `"name": "Spec with composites"`)
+}
+
+// A composite that keeps unknown TLV tags reports them as present, with a
+// value, so the message view can show them although the spec has no row.
+func TestSpecViewKeepsUnknownTLVTags(t *testing.T) {
+	tlv := func(withAmountOther, keep bool) *iso8583.MessageSpec {
+		subfields := map[string]field.Field{
+			"9F02": field.NewHex(&field.Spec{Description: "Amount", Enc: encoding.Binary, Pref: prefix.BerTLV}),
+		}
+		if withAmountOther {
+			subfields["9F03"] = field.NewHex(&field.Spec{Description: "Amount, other", Enc: encoding.Binary, Pref: prefix.BerTLV})
+		}
+		return &iso8583.MessageSpec{
+			Name: "TLV test",
+			Fields: map[int]field.Field{
+				0: field.NewString(&field.Spec{Length: 4, Description: "MTI", Enc: encoding.ASCII, Pref: prefix.ASCII.Fixed}),
+				1: field.NewBitmap(&field.Spec{Length: 8, Description: "Bitmap", Enc: encoding.Binary, Pref: prefix.Binary.Fixed}),
+				55: field.NewComposite(&field.Spec{
+					Length:      999,
+					Description: "ICC data",
+					Pref:        prefix.ASCII.LLL,
+					Tag: &field.TagSpec{
+						Enc:                 encoding.BerTLVTag,
+						Sort:                moovsort.StringsByHex,
+						SkipUnknownTLVTags:  keep,
+						StoreUnknownTLVTags: keep,
+					},
+					Subfields: subfields,
+				}),
+			},
+		}
+	}
+	type icc struct {
+		Amount      *field.Hex `iso8583:"9F02"`
+		AmountOther *field.Hex `iso8583:"9F03"`
+	}
+	type data struct {
+		MTI *field.String `iso8583:"0"`
+		ICC *icc          `iso8583:"55"`
+	}
+	msg := iso8583.NewMessage(tlv(true, false))
+	require.NoError(t, msg.Marshal(&data{
+		MTI: field.NewStringValue("0100"),
+		ICC: &icc{Amount: field.NewHexValue("000000001000"), AmountOther: field.NewHexValue("000000000500")},
+	}))
+	packed, err := msg.Pack()
+	require.NoError(t, err)
+
+	specText, err := specs.ExportJSON(tlv(false, true))
+	require.NoError(t, err)
+	present, values, err := presentFields(nil, customSpecName, string(specText), hex.EncodeToString(packed), true)
+	require.NoError(t, err)
+	require.Contains(t, present, "55.9F03")
+	require.Contains(t, values, "55.9F03")
+}
+
+// Positions follow the sort function of the composite: with Strings, "10"
+// comes before "2".
+func TestSpecViewPositionsFollowSort(t *testing.T) {
+	spec := `{"name":"Sorted","fields":{
+		"0":{"type":"String","length":4,"description":"MTI","enc":"ASCII","prefix":"ASCII.Fixed"},
+		"1":{"type":"Bitmap","length":8,"description":"Bitmap","enc":"Binary","prefix":"Binary.Fixed"},
+		"48":{"type":"Composite","length":3,"description":"Data","prefix":"ASCII.Fixed","tag":{"sort":"Strings"},
+			"subfields":{
+				"2":{"type":"String","length":1,"description":"Two","enc":"ASCII","prefix":"ASCII.Fixed"},
+				"10":{"type":"String","length":2,"description":"Ten","enc":"ASCII","prefix":"ASCII.Fixed"}}}}}`
+	out, err := toSpecView(customSpecName, spec, "", false)
+	require.NoError(t, err)
+	var view specView
+	require.NoError(t, json.Unmarshal([]byte(out), &view))
+	positions := map[string]string{}
+	for _, row := range view.Rows {
+		positions[row.Path] = row.Positions
+	}
+	require.Equal(t, "1-2", positions["48.10"])
+	require.Equal(t, "3-3", positions["48.2"])
 }

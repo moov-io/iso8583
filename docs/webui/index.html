@@ -298,11 +298,15 @@
         }
         #out-rich td.f .fg {
             display: grid;
-            grid-template-columns: 2.75em minmax(0, 1fr);
-            column-gap: .25rem;
+            grid-template-columns: max-content minmax(0, 1fr);
+            column-gap: .5rem;
         }
         #out-rich td.f .fg > span {
             overflow-wrap: anywhere;
+        }
+        #out-rich tr.unknown td.f span {
+            color: #606A73;
+            font-style: italic;
         }
         #out-rich td.v .empty {
             color: #606A73;
@@ -1511,6 +1515,23 @@
         outRich.replaceChildren(el("p", {className: className, textContent: text}))
     }
 
+    // messageView is the first view: the message table, or the human-readable
+    // text when an older WebAssembly module has no message table.
+    const messageView = () => typeof window.describeSpec === "function" ? "message" : "readable"
+
+    // showError says what went wrong where the user looks: in the message
+    // view, or in the text output with an older module.
+    const showError = function(text, detail) {
+        if (messageView() === "message") {
+            setOutView("message")
+            outError(text, detail)
+            return
+        }
+        setOutView("readable")
+        contentoutput.value = text + (detail ? "\n" + detail : "")
+        announce(text)
+    }
+
     // outError says what went wrong in a plain sentence, with the library's
     // message below it.
     const outError = function(text, detail) {
@@ -1564,8 +1585,10 @@
     // renderMessage shows the fields the message carries, in order: the field
     // and what the spec says about it on the left, the value on the right.
     const renderMessage = function() {
-        const input = contentinput.value.trim()
-        if (!input) {
+        // A fixed-width field can end in spaces, so the message goes to the
+        // library as typed; trimming only tells an empty box.
+        const input = contentinput.value
+        if (!input.trim()) {
             outNote("Paste a packed message on the left, open a file, or pick a sample. Its fields show here, read with the selected spec.")
             return
         }
@@ -1576,7 +1599,7 @@
         }
         const view = JSON.parse(out.value)
         if (view.messageError) {
-            const hint = input.startsWith("{")
+            const hint = input.trim().startsWith("{")
                 ? " This looks like JSON: choose Pack JSON to build the message."
                 : " Check the spec and the message format."
             outError("The message does not read with this spec." + hint, view.messageError)
@@ -1585,6 +1608,25 @@
         const values = view.values || {}
         const present = new Set(view.present || [])
         const rows = view.rows.filter(r => present.has(r.path))
+        // A composite can keep TLV tags that its spec does not define. They
+        // have a value but no row in the spec, so they get a row here, after
+        // the other subfields of their field.
+        const known = new Set(view.rows.map(r => r.path))
+        for (const path of view.present || []) {
+            if (known.has(path) || !(path in values) || !path.includes(".")) {
+                continue
+            }
+            const parent = path.slice(0, path.lastIndexOf("."))
+            let at = rows.length
+            for (let i = rows.length - 1; i >= 0; i--) {
+                if (rows[i].path === parent || rows[i].path.startsWith(parent + ".")) {
+                    at = i + 1
+                    break
+                }
+            }
+            rows.splice(at, 0, {path: path, depth: path.split(".").length - 1, unknown: true,
+                description: "Not in the spec: a tag that the library keeps as binary data"})
+        }
         const top = rows.filter(r => r.depth === 0)
         const body = el("tbody")
         for (const row of rows) {
@@ -1592,7 +1634,7 @@
             const number = el("a", {href: "#" + anchor("f", id), className: "n", title: "Definition of field " + id, textContent: row.path})
             number.dataset.field = id
             const meta = [row.type, row.length, row.enc].filter(Boolean).join(" \u00B7 ")
-            body.append(el("tr", {className: row.depth > 0 ? "sub" : ""},
+            body.append(el("tr", {className: (row.depth > 0 ? "sub" : "") + (row.unknown ? " unknown" : "")},
                 el("td", {className: "f"}, el("div", {className: "fg"}, number, el("span", {textContent: row.description || ""}), el("div", {className: "meta", textContent: meta}))),
                 el("td", {className: "v"}, values[row.path] === "" ? emptyValue(row) : (values[row.path] || ""))))
         }
@@ -1614,7 +1656,7 @@
 
     // showSpec opens the spec in the output column, at a field if one is given.
     const showSpec = function(field) {
-        const input = contentinput.value.trim()
+        const input = contentinput.value
         const out = call("describeSpec", specname.value, currentSpecText(), input, msgformat.value === "hex")
         if (out.error) {
             // The spec did not load. Say why where the user looks.
@@ -1714,8 +1756,11 @@
         splitter.setAttribute("aria-valuenow", percent)
         splitter.setAttribute("aria-valuetext", percent + " percent")
     }
+    // Below 900px the page has one column, no splitter and no full width:
+    // the desktop sizing comes back when the page is wide again.
+    const narrow = window.matchMedia("(max-width: 900px)")
     window.addEventListener("resize", () => {
-        if (leftFraction && isoform.style.gridTemplateColumns) {
+        if (!narrow.matches && leftFraction) {
             setLeftWidth(leftFraction * isoform.clientWidth)
         }
     })
@@ -1762,6 +1807,14 @@
         wideButton.setAttribute("aria-label", label)
     }
     wideButton.addEventListener("click", () => setWide(!isoform.classList.contains("out-wide")))
+    narrow.addEventListener("change", () => {
+        if (narrow.matches) {
+            setWide(false)
+            isoform.style.gridTemplateColumns = ""
+        } else if (leftFraction) {
+            setLeftWidth(leftFraction * isoform.clientWidth)
+        }
+    })
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && isoform.classList.contains("out-wide") && !editor.open) {
             setWide(false)
@@ -1889,6 +1942,11 @@
     let seTimer = 0
     // seFile is the spec file that the editor text was loaded from, if any.
     let seFile = {name: "", text: ""}
+    // A spec file is read in the background. A newer action, such as typing
+    // in the editor, closing it or choosing another spec, makes an older read
+    // count for nothing.
+    let seReadGen = 0
+    let specReadGen = 0
     let seDiffed = {text: null, compare: null, out: ""}
 
     // seChanges lists the changes from the compared spec. The diff runs
@@ -1948,6 +2006,8 @@
     // openSpecEditor opens the editor on the selected spec, or on the text of
     // a spec file when one is given.
     const openSpecEditor = function(file) {
+        seReadGen++
+        specReadGen++
         const hasCustom = specname.value === "custom" && customSpec.text !== ""
         const base = hasCustom ? customSpec.compare : (specname.value === "custom" ? lastBuiltin : specname.value)
         seBase.value = base
@@ -1970,6 +2030,7 @@
         if (seText.value !== seOpenedText && !confirm("Discard your edits to the spec?")) {
             return
         }
+        seReadGen++
         editor.close()
         if (specname.value === "custom" && customSpec.text === "") {
             specname.value = lastBuiltin
@@ -1995,7 +2056,10 @@
         readOutput()
     }
 
-    seText.addEventListener("input", seRefresh)
+    seText.addEventListener("input", () => {
+        seReadGen++
+        seRefresh()
+    })
     seText.addEventListener("scroll", () => {
         seGutter.scrollTop = seText.scrollTop
     })
@@ -2035,11 +2099,18 @@
             event.target.value = ""
             return
         }
+        const gen = ++seReadGen
         readSpecFile(file).then((text) => {
+            if (gen !== seReadGen) {
+                return
+            }
             seSetText(text)
             seFile = {name: file.name, text: text}
             seText.focus()
         }).catch((error) => {
+            if (gen !== seReadGen) {
+                return
+            }
             const box = document.getElementById("se-check")
             box.className = "se-check bad"
             box.textContent = error.message
@@ -2055,7 +2126,11 @@
         if (!file) {
             return
         }
+        const gen = ++specReadGen
         readSpecFile(file).then((text) => {
+            if (gen !== specReadGen) {
+                return
+            }
             const check = readCheck(text)
             if (!check.ok) {
                 // Open the file in the editor, where the error shows and
@@ -2069,14 +2144,16 @@
             setCustomSpec(check)
             announce("Spec " + (check.name || file.name) + " loaded from " + file.name + ".")
         }).catch((error) => {
-            setOutView("message")
-            outError("The spec file cannot be used.", error.message)
+            if (gen === specReadGen) {
+                showError("The spec file cannot be used.", error.message)
+            }
         }).finally(() => {
             specFileInput.value = ""
         })
     })
 
     specname.addEventListener("change", () => {
+        specReadGen++
         if (specname.value !== "custom") {
             lastBuiltin = specname.value
         } else if (customSpec.text === "") {
@@ -2129,8 +2206,7 @@
         readGeneration++
         const out = call("sampleText", s.file, "", "", false)
         if (out.error) {
-            setOutView("message")
-            outError("The sample " + s.file + " could not be loaded.", out.error)
+            showError("The sample " + s.file + " could not be loaded.", out.error)
             return
         }
         // The sample is read with the spec it was written for, as text.
@@ -2141,7 +2217,7 @@
         document.getElementById('input-file').value = ''
         contentinput.value = out.value
         setMessageSource({path: "test/testdata/" + s.file, url: sampleSource.fileURL + s.file})
-        readOutput(readViews.includes(outView) ? outView : "message")
+        readOutput(readViews.includes(outView) ? outView : messageView())
     })
 
     document.getElementById('input-file')
@@ -2156,8 +2232,7 @@
             const problem = fileProblem(file, "message")
             if (problem) {
                 input.value = ""
-                setOutView("message")
-                outError("The message file cannot be used.", problem)
+                showError("The message file cannot be used.", problem)
                 return
             }
             placeFileContent(file, gen)
@@ -2180,11 +2255,10 @@
             contentinput.value = content
             document.getElementById('sample').value = ''
             setMessageSource({name: file.name, size: file.size})
-            readOutput(readViews.includes(outView) ? outView : "message")
+            readOutput(readViews.includes(outView) ? outView : messageView())
         }).catch(error => {
             if (gen === readGeneration) {
-                setOutView("message")
-                outError("The file " + file.name + " could not be read.", String(error))
+                showError("The file " + file.name + " could not be read.", String(error))
             }
         })
     }

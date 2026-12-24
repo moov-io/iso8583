@@ -148,17 +148,19 @@ func describeSpec(spec *iso8583.MessageSpec) (*specView, error) {
 		return nil, fmt.Errorf("describing spec: %w", err)
 	}
 	view := &specView{Name: doc.Name, Rows: []specRow{}, Source: string(raw)}
-	appendRows(&view.Rows, doc.Fields, "", 0, false)
+	appendRows(&view.Rows, doc.Fields, "", 0, false, "")
 	view.Terms = termsFor(view.Rows)
 	return view, nil
 }
 
-func appendRows(rows *[]specRow, fields map[string]*fieldDoc, parent string, depth int, positional bool) {
+// appendRows lists the fields in the order the library packs them: the
+// subfields of a composite follow the sort function of its tag.
+func appendRows(rows *[]specRow, fields map[string]*fieldDoc, parent string, depth int, positional bool, sortName string) {
 	// In a positional composite each subfield starts where the previous one
 	// ended, so the positions follow from the fixed lengths. A variable-length
 	// subfield makes every later position depend on the message.
 	next, known := 1, positional
-	for _, key := range sortedKeys(fields) {
+	for _, key := range sortedKeys(fields, sortName) {
 		f := fields[key]
 		if f == nil {
 			continue
@@ -194,13 +196,18 @@ func appendRows(rows *[]specRow, fields map[string]*fieldDoc, parent string, dep
 			Positions:   positions,
 			Children:    len(f.Subfields),
 		})
-		appendRows(rows, f.Subfields, path, depth+1, layoutKey(f) == "positional")
+		sortName := ""
+		if f.Tag != nil {
+			sortName = f.Tag.Sort
+		}
+		appendRows(rows, f.Subfields, path, depth+1, layoutKey(f) == "positional", sortName)
 	}
 }
 
-// sortedKeys orders field numbers as numbers and tags as text, so 2 comes
-// before 10 and 9F02 before 9F03.
-func sortedKeys(fields map[string]*fieldDoc) []string {
+// sortedKeys orders the keys with the named sort function of the library,
+// when there is one. Otherwise it orders field numbers as numbers and tags
+// as text, so 2 comes before 10 and 9F02 before 9F03.
+func sortedKeys(fields map[string]*fieldDoc, sortName string) []string {
 	keys := make([]string, 0, len(fields))
 	numeric := true
 	for k := range fields {
@@ -208,6 +215,10 @@ func sortedKeys(fields map[string]*fieldDoc) []string {
 		if _, err := strconv.Atoi(k); err != nil {
 			numeric = false
 		}
+	}
+	if sortFn, ok := specs.SortExtToInt[sortName]; ok && sortFn != nil {
+		sortFn(keys)
+		return keys
 	}
 	sort.Slice(keys, func(i, j int) bool {
 		if numeric {
