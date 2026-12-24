@@ -398,3 +398,12 @@ func TestWireSizeHugeLength(t *testing.T) {
 	})
 	require.Zero(t, allocs)
 }
+
+// A bitmap that expands has no fixed size; one that does not expand has.
+func TestWireSizeBitmap(t *testing.T) {
+	_, ok := wireSize(&fieldDoc{Type: "Bitmap", Length: 8, Enc: "Binary", Prefix: "Binary.Fixed"})
+	require.False(t, ok)
+	size, ok := wireSize(&fieldDoc{Type: "Bitmap", Length: 8, Enc: "Binary", Prefix: "Binary.Fixed", DisableAutoExpand: true})
+	require.True(t, ok)
+	require.Equal(t, 8, size)
+}

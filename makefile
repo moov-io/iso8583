@@ -36,7 +36,8 @@ TARGET_DIR=./docs/webui/assets
 WEBUI_VERSION ?= $(shell git describe --tags --always)
 # The build writes docs/webui/assets, which git tracks. The page decides if
 # the build is a release from this check, which leaves that folder out.
-WEBUI_MODIFIED ?= $(shell if [ -n "$$(git status --porcelain -- . ':(exclude)docs/webui/assets' 2>/dev/null)" ]; then echo true; else echo false; fi)
+# A tree that git cannot read counts as modified.
+WEBUI_MODIFIED ?= $(shell if s=$$(git status --porcelain -- . ':(exclude)docs/webui/assets' 2>/dev/null) && [ -z "$$s" ]; then echo false; else echo true; fi)
 
 .PHONY: build-webui
 build-webui:

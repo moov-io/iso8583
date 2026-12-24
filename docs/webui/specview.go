@@ -214,6 +214,11 @@ func wireSize(f *fieldDoc) (int, bool) {
 	if f.Length <= 0 || (f.Prefix != "" && !strings.HasSuffix(f.Prefix, ".Fixed")) {
 		return 0, false
 	}
+	// A bitmap that expands takes more bytes when bit 1 is set, so its size
+	// depends on the message.
+	if f.Type == "Bitmap" && !f.DisableAutoExpand {
+		return 0, false
+	}
 	n := f.Length
 	switch f.Enc {
 	case "", "ASCII", "Binary", "EBCDIC", "EBCDIC1047":
