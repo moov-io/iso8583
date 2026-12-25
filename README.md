@@ -909,7 +909,16 @@ Please, check the example spec files [spec87ascii.json](./examples/specs/spec87a
 
 ## In-browser ISO 8583 parser
 
-Using our [in-browser utility](https://moov-io.github.io/iso8583/webui/), you can parse packed ISO 8583 messages into JSON or a human-readable view, and pack JSON back into ISO 8583. Paste a message, choose a file, or provide a custom JSON/YAML spec. Operations run fully client-side with nothing uploaded, which is useful for sensitive card data or a quick test.
+The [web UI](https://moov-io.github.io/iso8583/webui/) is this library compiled to WebAssembly. It runs in your browser and uploads nothing: the messages, specs and files that you open stay on your computer. Even so, use test data rather than production card data.
+
+- **Message view**: unpack a message with the spec that you choose. Each field shows its name, wire type (the field type, such as `String`), length and encoding next to its value. The human-readable output and the JSON are also shown, and you can pack JSON back into a message.
+- **Spec view**: see a spec field by field: wire type, length, encoding, length prefix and padding, with the subfields of composite fields. The Help tab explains each term.
+- **Spec editor**: write or change a spec as JSON or YAML. As you type, the editor shows whether the library can load the spec, and how it differs from another spec that you choose.
+- **Specs**: the built-in specs (`specs.Spec87ASCII`, `specs.Spec87Hex`, `iso8583.Spec87`), the JSON and YAML specs in [examples/specs](./examples/specs), or your own spec file.
+- **Messages**: paste a message, open a message file, or load a sample from [test/testdata](./test/testdata). For messages with binary or BCD fields, choose the Hex digits format.
+- **Version**: the page shows the library version that it runs. The WebAssembly module is rebuilt at each release, so library changes and new views reach the hosted page with the next release.
+
+To run the page on your own computer, run `make build-webui` (it writes the files in `docs/webui/assets`), serve the `docs` folder on your computer only, for example with `python3 -m http.server --bind 127.0.0.1 --directory docs 8000`, and open `http://localhost:8000/webui/`.
 
 ## Learn more
 
