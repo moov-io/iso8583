@@ -194,6 +194,8 @@ To ensure our promise of support for these versions, we've configured our GitHub
 
 Most ISO 8583 implementations use confidential specifications that vary between payment systems, so you'll likely need to create your own specification. We provide example specifications in [/specs](./specs) directory that you can use as a starting point.
 
+To share a public format or demonstrate a missing feature without disclosing a private spec, see [Contributing an ISO 8583 specification](./CONTRIBUTING.md#contributing-an-iso-8583-specification).
+
 #### Core Concepts
 
 The package maps ISO 8583 concepts to the following types:
@@ -337,6 +339,8 @@ type Authorization struct {
 For such fields, the field bit will be set in the bitmap, but the value will be empty. You should set padding for such fields to ensure the field length is correct.
 
 #### Working with Individual Fields
+
+Use `MarshalPath` to update one subfield of a composite without replacing its siblings. For example, if your spec defines field 3 as a composite with keys `"01"`, `"02"`, and `"03"`, `msg.MarshalPath("3.01", "10")` sets the first part of the processing code. Use the exact key, including leading zeros. See the [tested example](./examples/processing_code_test.go) for the spec and the resulting bytes.
 
 <details>
 <summary>Click to show individual field operations</summary>
