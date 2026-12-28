@@ -382,11 +382,11 @@
 			"prefix": "ASCII.Fixed"
 		},
 		"52": {
-			"type": "String",
+			"type": "Binary",
 			"length": 8,
 			"description": "PIN Data",
 			"enc": "HexToASCII",
-			"prefix": "Hex.Fixed"
+			"prefix": "ASCII.Fixed"
 		},
 		"53": {
 			"type": "String",

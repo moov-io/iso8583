@@ -35,7 +35,7 @@ func TestFieldFilter(t *testing.T) {
 	err = message.Field(45, "B4815881002861896^YATES/EUGENE L            ^^^356858      00998000000")
 	require.NoError(t, err)
 
-	err = message.Field(52, "12345678")
+	err = message.BinaryField(52, []byte{0x12, 0x34, 0x56, 0x78, 0x12, 0x34, 0x56, 0x78})
 	require.NoError(t, err)
 
 	err = message.Field(55, "ICC Data – EMV Having Multiple Tags")
@@ -85,7 +85,7 @@ F20  PAN Extended Country Code............: 4242424242424242
 F35  Track 2 Data.........................: 4000340000000506=2512111123400001230
 F36  Track 3 Data.........................: 011234567890123445=724724000000000****00300XXXX020200099010=********************==1=100000000000000000**
 F45  Track 1 Data.........................: B4815881002861896^YATES/EUGENE L            ^^^356858      00998000000
-F52  PIN Data.............................: 12345678
+F52  PIN Data.............................: 1234567812345678
 F55  ICC Data – EMV Having Multiple Tags..: ICC Data – EMV Having Multiple Tags
 `
 

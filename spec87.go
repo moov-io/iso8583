@@ -327,11 +327,11 @@ var Spec87 *MessageSpec = &MessageSpec{
 			Enc:         encoding.ASCII,
 			Pref:        prefix.ASCII.Fixed,
 		}),
-		52: field.NewString(&field.Spec{
+		52: field.NewBinary(&field.Spec{
 			Length:      8,
 			Description: "PIN Data",
 			Enc:         encoding.BytesToASCIIHex,
-			Pref:        prefix.Hex.Fixed,
+			Pref:        prefix.ASCII.Fixed,
 		}),
 		53: field.NewString(&field.Spec{
 			Length:      16,
