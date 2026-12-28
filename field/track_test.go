@@ -646,3 +646,54 @@ func TestTrack2EmptyDiscretionaryData(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyTrackPackRoundTrip(t *testing.T) {
+	tests := []struct {
+		name  string
+		build func() field.Field
+		empty string
+	}{
+		{
+			name:  "track1",
+			build: func() field.Field { return field.NewTrack1(track1Spec) },
+			empty: "00",
+		},
+		{
+			name:  "track2",
+			build: func() field.Field { return field.NewTrack2(track2Spec) },
+			empty: "00",
+		},
+		{
+			name:  "track3",
+			build: func() field.Field { return field.NewTrack3(track3Spec) },
+			empty: "000",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name+" unpacked with a zero length", func(t *testing.T) {
+			track := tt.build()
+			read, err := track.Unpack([]byte(tt.empty))
+			require.NoError(t, err)
+			require.Equal(t, len(tt.empty), read)
+
+			packed, err := track.Pack()
+			require.NoError(t, err)
+			require.Equal(t, tt.empty, string(packed))
+
+			read, err = tt.build().Unpack(packed)
+			require.NoError(t, err)
+			require.Equal(t, len(tt.empty), read)
+		})
+
+		t.Run(tt.name+" without data", func(t *testing.T) {
+			packed, err := tt.build().Pack()
+			require.NoError(t, err)
+			require.Equal(t, tt.empty, string(packed))
+
+			raw, err := tt.build().Bytes()
+			require.NoError(t, err)
+			require.Empty(t, raw)
+		})
+	}
+}

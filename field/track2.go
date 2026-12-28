@@ -198,6 +198,11 @@ func (f *Track2) unpack(raw []byte) error {
 }
 
 func (f *Track2) pack() ([]byte, error) {
+	if f.PrimaryAccountNumber == "" && f.Separator == "" && f.ExpirationDate == nil &&
+		f.ServiceCode == "" && f.DiscretionaryData == "" {
+		return []byte{}, nil
+	}
+
 	expired := "^"
 	if f.ExpirationDate != nil {
 		expired = f.ExpirationDate.Format(expiryDateFormat)
