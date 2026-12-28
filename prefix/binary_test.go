@@ -1,6 +1,7 @@
 package prefix
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -192,6 +193,45 @@ func Test_binaryVarPrefixer_DecodeLength(t *testing.T) {
 			wantErr:     false,
 		},
 		{
+			name: "success(LLLLL)",
+			fields: fields{
+				Digits: 5,
+			},
+			args: args{
+				maxLen: 512,
+				data:   []byte{0x0, 0x0, 0x0, 0x01, 0x0},
+			},
+			wantDataLen: 256,
+			wantRead:    5,
+			wantErr:     false,
+		},
+		{
+			name: "success(LLLLLL)_withMoreData",
+			fields: fields{
+				Digits: 6,
+			},
+			args: args{
+				maxLen: 32,
+				data:   []byte{0x0, 0x0, 0x0, 0x0, 0x0, 0x18, 0x0, 0x0},
+			},
+			wantDataLen: 24,
+			wantRead:    6,
+			wantErr:     false,
+		},
+		{
+			name: "length_exceeds_uint32(LLLLL)",
+			fields: fields{
+				Digits: 5,
+			},
+			args: args{
+				maxLen: 1 << 30,
+				data:   []byte{0x01, 0x0, 0x0, 0x0, 0x18},
+			},
+			wantDataLen: 0,
+			wantRead:    0,
+			wantErr:     true,
+		},
+		{
 			name: "not_enough_data",
 			fields: fields{
 				Digits: 3,
@@ -231,5 +271,29 @@ func Test_binaryVarPrefixer_DecodeLength(t *testing.T) {
 			assert.Equal(t, tt.wantDataLen, dataLen, "DataLen mismatch")
 			assert.Equal(t, tt.wantRead, read, "Read mismatch")
 		})
+	}
+}
+
+func Test_binaryVarPrefixer_EncodeDecodeLength(t *testing.T) {
+	for _, p := range []Prefixer{Binary.L, Binary.LL, Binary.LLL, Binary.LLLL, Binary.LLLLL, Binary.LLLLLL} {
+		digits := p.(*binaryVarPrefixer).Digits
+
+		for _, dataLen := range []int{0, 1, 24, 255, 256, 65535, 65536, 16777216} {
+			if digits < 4 && dataLen >= 1<<(8*digits) {
+				continue // does not fit in the prefix
+			}
+
+			t.Run(fmt.Sprintf("%s/%d", p.Inspect(), dataLen), func(t *testing.T) {
+				encoded, err := p.EncodeLength(dataLen, dataLen)
+				require.NoError(t, err)
+				require.Len(t, encoded, digits)
+
+				// the field data follows the prefix
+				decoded, read, err := p.DecodeLength(dataLen, append(encoded, 0xff, 0xff))
+				require.NoError(t, err)
+				require.Equal(t, dataLen, decoded)
+				require.Equal(t, digits, read)
+			})
+		}
 	}
 }
