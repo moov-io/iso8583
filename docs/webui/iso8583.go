@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -12,10 +13,43 @@ import (
 	"github.com/moov-io/iso8583/specs"
 )
 
+// builtinSpecs are the specs in the spec list. "87" is iso8583.Spec87, the
+// spec that most messages in test/testdata are written for.
 var builtinSpecs = map[string]*iso8583.MessageSpec{
 	"87ascii": specs.Spec87ASCII,
 	"87hex":   specs.Spec87Hex,
+	"87":      iso8583.Spec87,
 }
+
+// releaseTag matches a release version such as v0.27.0.
+var releaseTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+
+// repoFileURL is where the page links the files of this repository that it
+// names: the file that defines a built-in spec, and the file of a sample. A
+// release build links the files at its tag, so they match the wasm. Another
+// build, a release tag with uncommitted changes included, links master.
+func repoFileURL() string {
+	return repoFileURLFor(currentVersion())
+}
+
+func repoFileURLFor(v buildVersion) string {
+	ref := "master"
+	if v.Release {
+		ref = v.Text
+	}
+	return "https://github.com/moov-io/iso8583/blob/" + ref + "/"
+}
+
+// builtinFiles names the file that defines each built-in spec.
+var builtinFiles = map[string]string{
+	"87ascii": "specs/spec87ascii.go",
+	"87hex":   "specs/spec87hex.go",
+	"87":      "spec87.go",
+}
+
+// customSpecName is the spec list entry for the spec made in the editor. The
+// page keeps that spec and sends it as specText.
+const customSpecName = "custom"
 
 // loadSpec returns a built-in spec, or imports a pasted JSON/YAML spec when specText is set.
 func loadSpec(name, specText string) (*iso8583.MessageSpec, error) {
@@ -27,6 +61,9 @@ func loadSpec(name, specText string) (*iso8583.MessageSpec, error) {
 	}
 	if spec, ok := builtinSpecs[name]; ok {
 		return spec, nil
+	}
+	if name == customSpecName {
+		return nil, fmt.Errorf("there is no custom spec yet: choose Edit spec to make one")
 	}
 	return nil, fmt.Errorf("unknown spec %q", name)
 }

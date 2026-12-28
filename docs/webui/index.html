@@ -13,6 +13,13 @@
                 if (out) {
                     out.value = "WebAssembly failed to load: " + error;
                 }
+                const rich = document.getElementById("out-rich");
+                if (rich) {
+                    const p = document.createElement("p");
+                    p.className = "out-error";
+                    p.textContent = "The page could not load its WebAssembly module, so it cannot read messages. Reload the page to try again. Detail: " + error;
+                    rich.replaceChildren(p);
+                }
             };
             if (document.readyState === "loading") {
                 window.addEventListener("DOMContentLoaded", write);
@@ -21,14 +28,42 @@
             }
         }
 
+        // showVersion writes the version of the library that the page runs,
+        // with a link to its release when it is one.
+        window.showVersion = function (text, url, title) {
+            const write = () => {
+                const el = document.getElementById("version");
+                if (!el) {
+                    return;
+                }
+                const value = document.createElement(url ? "a" : "span");
+                value.textContent = text;
+                if (url) {
+                    value.href = url;
+                    value.target = "_blank";
+                    value.rel = "noopener";
+                }
+                el.replaceChildren("Version: ", value);
+                el.title = title;
+            };
+            if (document.readyState === "loading") {
+                window.addEventListener("DOMContentLoaded", write);
+            } else {
+                write();
+            }
+        };
+
         window.webuiReady = function () {
             const enable = () => {
-                ["btn-json", "btn-readable", "btn-pack", "input-file"].forEach((id) => {
+                ["btn-pack", "btn-spec", "btn-edit", "btn-spec-file", "btn-msg-file", "input-file"].forEach((id) => {
                     const el = document.getElementById(id);
                     if (el) {
                         el.disabled = false;
                     }
                 });
+                if (window.onWasmReady) {
+                    window.onWasmReady();
+                }
                 const out = document.getElementById("contentoutput");
                 if (out && out.value === "Loading WebAssembly...") {
                     out.value = "";
@@ -80,19 +115,258 @@
         }
         [id="isoform"] {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            grid-template-rows: auto auto 1fr auto;
-            grid-template-areas: "header header" "options options" "input output" "button output";
-            gap: 1rem;
-            height: 100%;
+            grid-template-columns: minmax(0, 1fr) 1rem minmax(0, 1fr);
+            grid-template-rows: auto auto auto minmax(12rem, 1fr) auto;
+            grid-template-areas: "header split output" "options split output" "msgbar split output" "input split output" "button split output";
+            gap: 1rem 0;
+            height: calc(100vh - 2rem);
         }
         [id="contentinput"] {
             grid-area: input;
         }
         [id="contentoutput"] {
-            grid-area: output;
             white-space: pre;
             overflow: auto;
+        }
+        /* The output column: the message read with the spec, as a table of
+           fields, as text or as JSON, and the spec itself. */
+        #output {
+            grid-area: output;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            min-height: 0;
+            border: 1px solid #ddd;
+            border-radius: .4375rem;
+            overflow: hidden;
+        }
+        #out-bar {
+            display: flex;
+            align-items: stretch;
+            border-bottom: 1px solid #ddd;
+            background: #F6F7F8;
+        }
+        #out-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            flex: 1;
+        }
+        #out-wide {
+            display: flex;
+            align-items: center;
+            padding: 0 .75rem;
+            color: #606A73;
+            background: transparent;
+            border-radius: 0;
+        }
+        #out-wide:hover {
+            color: #121212;
+        }
+        #out-wide svg {
+            width: 1.125rem;
+            height: 1.125rem;
+        }
+        #out-wide .shrink,
+        .out-wide #out-wide .grow {
+            display: none;
+        }
+        .out-wide #out-wide .shrink {
+            display: inline;
+        }
+        /* The bar between the columns: drag it, or use the arrow keys, to
+           change their widths. A double click puts them back to half each. */
+        #splitter {
+            grid-area: split;
+            position: relative;
+            cursor: col-resize;
+            touch-action: none;
+        }
+        #splitter::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: calc(50% - 1px);
+            width: 2px;
+            border-radius: 1px;
+            background: transparent;
+        }
+        #splitter:hover::after,
+        #splitter:focus-visible::after,
+        #splitter.dragging::after {
+            background: hsl(210, 90%, 50%);
+        }
+        /* The output at full width: the left column is hidden. */
+        [id="isoform"].out-wide {
+            grid-template-columns: 0 0 minmax(0, 1fr) !important;
+        }
+        .out-wide > :not(#output) {
+            display: none !important;
+        }
+        .out-wide #output #specpage .sp-layout {
+            grid-template-columns: minmax(0, 1fr) 232px;
+        }
+        .out-wide #output #specpage nav {
+            display: block;
+        }
+        #out-tabs button {
+            padding: .6rem 1rem;
+            font-size: .875rem;
+            color: #606A73;
+            background: transparent;
+            border-radius: 0;
+            border-bottom: 2px solid transparent;
+        }
+        #out-tabs button[aria-selected="true"] {
+            color: #121212;
+            background: #fff;
+            border-bottom-color: #121212;
+        }
+        #output > #out-rich,
+        #output > #out-text,
+        #output > #specpage {
+            grid-row: 2;
+            min-height: 0;
+            overflow: auto;
+        }
+        #output > #out-text {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #out-text > #contentoutput.wrap {
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        #out-text > #contentoutput {
+            flex: 1;
+            min-height: 0;
+            border: 0;
+            border-radius: 0;
+            width: 100%;
+        }
+        #out-rich {
+            padding: .75rem 1rem;
+            font-size: .875rem;
+        }
+        #out-rich .out-head {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .25rem 1rem;
+            align-items: baseline;
+            font-size: 1rem;
+        }
+        #out-rich .out-src {
+            font-size: .8125rem;
+            color: #606A73;
+            overflow-wrap: anywhere;
+        }
+        #out-rich .out-src {
+            margin: .25rem 0 0;
+            max-width: none;
+        }
+        #out-rich .out-src a {
+            color: #0366d6;
+        }
+        #out-rich .out-head span,
+        #out-rich .out-note {
+            color: #606A73;
+            font-size: .8125rem;
+        }
+        #out-rich .out-note {
+            max-width: none;
+            margin: .25rem 0 .75rem;
+        }
+        #out-rich .out-error {
+            max-width: none;
+            padding: .5rem .75rem;
+            border-radius: .4375rem;
+            background: #FBEAEA;
+            color: #8A1C1C;
+            overflow-wrap: anywhere;
+        }
+        #out-rich table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        #out-rich td {
+            padding: .4rem .5rem;
+            border-top: 1px solid #EDF0F2;
+            vertical-align: top;
+        }
+        #out-rich td.f {
+            width: 50%;
+        }
+        #out-rich td.f .fg {
+            display: grid;
+            grid-template-columns: max-content minmax(0, 1fr);
+            column-gap: .5rem;
+        }
+        #out-rich td.f .fg > span {
+            overflow-wrap: anywhere;
+        }
+        #out-rich tr.unknown td.f span {
+            color: #606A73;
+            font-style: italic;
+        }
+        #out-rich td.v .empty {
+            color: #606A73;
+            font-family: system-ui, sans-serif;
+        }
+        #out-rich .out-detail {
+            display: block;
+            margin-top: .25rem;
+            font-family: system-mono, monospace;
+            font-size: .75rem;
+        }
+        #out-rich tr.sub td.f {
+            padding-left: 2rem;
+        }
+        #out-rich a.n {
+            display: inline-block;
+            min-width: 2.75em;
+            font: 600 .8125rem system-mono, monospace;
+            color: #2A6F7B;
+            text-decoration: none;
+        }
+        #out-rich .meta {
+            grid-column: 2;
+            color: #606A73;
+            font-size: .75rem;
+        }
+        #out-rich td.v {
+            font-family: system-mono, monospace;
+            overflow-wrap: anywhere;
+        }
+        /* In the output column the spec has no index beside it. */
+        #output > #specpage {
+            padding: 0 1rem;
+            border: 0;
+            border-radius: 0;
+        }
+        #output #specpage .sp-layout {
+            grid-template-columns: minmax(0, 1fr);
+            padding: 1rem 0 2rem;
+        }
+        #output #specpage nav {
+            display: none;
+        }
+        @media (max-width: 900px) {
+            [id="isoform"] {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: none;
+                grid-template-areas: "header" "options" "msgbar" "input" "button" "output";
+                height: auto;
+            }
+            [id="contentinput"] {
+                min-height: 12rem;
+            }
+            #splitter,
+            #out-wide {
+                display: none;
+            }
+            #output {
+                height: 85vh;
+            }
         }
         header {
             grid-area: header;
@@ -122,14 +396,214 @@
         }
         #options {
             grid-area: options;
+        }
+        #msgbar {
+            grid-area: msgbar;
+        }
+        /* The controls: labels in one column, controls in the other, so a
+           long name or file never moves the rows. */
+        .ctl-grid {
+            display: grid;
+            grid-template-columns: 8.5rem minmax(0, 1fr);
+            gap: .5rem .75rem;
+            align-items: center;
+            font-size: .875rem;
+        }
+        .ctl {
             display: flex;
             flex-wrap: wrap;
-            gap: 1rem;
+            gap: .5rem;
             align-items: center;
+            min-width: 0;
         }
-        #specinput {
-            width: 100%;
-            height: 8rem;
+        .ctl select {
+            flex: 1 1 14rem;
+            max-width: 26rem;
+            min-width: 10rem;
+        }
+        .ctl-grid > label {
+            align-self: start;
+            padding-top: .4rem;
+        }
+        .ctl-src {
+            grid-column: 2;
+            margin-top: -.375rem;
+            min-width: 0;
+            color: #606A73;
+            font-size: .8125rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #buttons {
+            grid-area: button;
+        }
+        #options select,
+        #msgbar select,
+        #spec-editor select {
+            font-size: .875rem;
+            padding: .35rem .5rem;
+            border: 1px solid #ddd;
+            border-radius: .4375rem;
+            background: #fff;
+        }
+        .opt-btn {
+            padding: .35rem .75rem;
+            font-size: .875rem;
+        }
+        .opt-btn.secondary {
+            background: #fff;
+            color: #121212;
+            border: 1px solid #121212;
+        }
+        .top-right {
+            float: right;
+            display: flex;
+            gap: .75rem;
+            align-items: baseline;
+        }
+        .link-btn {
+            padding: 0;
+            font-size: .875rem;
+            color: #0366d6;
+            background: none;
+            border-radius: 0;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        #credits {
+            width: min(36rem, 92vw);
+            padding: 1.25rem 1.5rem;
+            border: 1px solid #ddd;
+            border-radius: .5rem;
+            font-size: .9375rem;
+        }
+        #credits::backdrop {
+            background: rgba(18, 18, 18, .45);
+        }
+        #credits h2 {
+            margin: 0 0 .75rem;
+            font-size: 1.125rem;
+        }
+        #credits ol {
+            padding-left: 1.25rem;
+        }
+        #credits li {
+            margin-bottom: .5rem;
+        }
+        #credits .cr-note {
+            color: #606A73;
+            font-size: .875rem;
+        }
+        #credits form {
+            text-align: right;
+        }
+        /* The spec editor: the text on the left with line numbers, and on the
+           right whether the library reads it and what changed. */
+        #spec-editor {
+            width: min(1280px, 96vw);
+            height: min(900px, 92vh);
+            padding: 0;
+            border: 1px solid #ddd;
+            border-radius: .5rem;
+        }
+        #spec-editor::backdrop {
+            background: rgba(18, 18, 18, .45);
+        }
+        #spec-editor .se {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            height: 100%;
+        }
+        #spec-editor .se-head,
+        #spec-editor .se-foot {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem 1rem;
+            align-items: center;
+            padding: .75rem 1rem;
+            font-size: .875rem;
+        }
+        #spec-editor .se-head {
+            border-bottom: 1px solid #ddd;
+        }
+        #spec-editor .se-foot {
+            border-top: 1px solid #ddd;
+            justify-content: flex-end;
+        }
+        #spec-editor h2 {
+            margin: 0 1rem 0 0;
+            font-size: 1.125rem;
+        }
+        #spec-editor .se-hint {
+            margin-right: auto;
+            color: #606A73;
+        }
+        #spec-editor .se-body {
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+            min-height: 0;
+        }
+        #spec-editor .se-editor {
+            display: flex;
+            min-height: 0;
+            border-right: 1px solid #ddd;
+            font: 13px/1.5 system-mono, monospace;
+        }
+        #spec-editor .se-gutter {
+            margin: 0;
+            padding: .75rem .5rem;
+            min-width: 3.5em;
+            text-align: right;
+            color: #6B747C;
+            background: #F6F7F8;
+            border-right: 1px solid #EDF0F2;
+            overflow: hidden;
+            user-select: none;
+            font: inherit;
+        }
+        #spec-editor textarea {
+            flex: 1;
+            margin: 0;
+            padding: .75rem;
+            border: 0;
+            border-radius: 0;
+            white-space: pre;
+            overflow: auto;
+            tab-size: 4;
+            font: inherit;
+        }
+        #spec-editor .se-side {
+            display: grid;
+            grid-template-rows: auto auto minmax(0, 1fr);
+            gap: .5rem;
+            padding: .75rem 1rem;
+            min-height: 0;
+            font-size: .875rem;
+        }
+        #spec-editor .se-check {
+            padding: .5rem .75rem;
+            border-radius: .4375rem;
+            background: #F6F7F8;
+            overflow-wrap: anywhere;
+        }
+        #spec-editor .se-check.ok {
+            background: #E6F2EA;
+            color: #1D5E33;
+        }
+        #spec-editor .se-check.bad {
+            background: #FBEAEA;
+            color: #8A1C1C;
+        }
+        #spec-editor .se-changes {
+            margin: 0;
+            padding: .5rem .75rem;
+            overflow: auto;
+            border: 1px solid #EDF0F2;
+            border-radius: .4375rem;
+            font: 12.5px/1.5 system-mono, monospace;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
         textarea {
             resize: none;
@@ -143,59 +617,655 @@
             border-color: hsl(210, 90%, 50%);
             box-shadow: 0 0 0 .25rem hsla(210, 90%, 50%, 0.3);
         }
+        :focus-visible {
+            outline: 2px solid #0B5CAD;
+            outline-offset: 2px;
+        }
+        /* Text for screen readers only. */
+        .vh {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+        #out-packed {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .25rem 1rem;
+            align-items: center;
+            padding: .6rem 1rem;
+            border-bottom: 1px solid #EDF0F2;
+            font-size: .875rem;
+        }
+        #out-packed h2 {
+            margin: 0;
+            font-size: 1rem;
+        }
+        #out-packed span {
+            flex: 1;
+            color: #606A73;
+            font-size: .8125rem;
+        }
+        #out-packed button {
+            padding: .3rem .7rem;
+            font-size: .8125rem;
+        }
+        [hidden] {
+            display: none !important;
+        }
+        /* The spec page: a reference for the selected spec, one section per
+           field, with an index beside it. It takes the whole page because a
+           reference is read, not glanced at next to a message. */
+        #specpage {
+            --sp-ink: #1B1F23;
+            --sp-muted: #606A73;
+            --sp-rule: #DFE3E6;
+            --sp-rule-soft: #EDF0F2;
+            --sp-raise: #F6F7F8;
+            --sp-accent: #2A6F7B;
+            --sp-accent-soft: #E6F0F2;
+            color: var(--sp-ink);
+            font-size: 15px;
+            line-height: 1.6;
+        }
+        #specpage .sp-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: .5rem 0 1rem;
+            border-bottom: 1px solid var(--sp-rule);
+        }
+        #specpage .sp-eyebrow {
+            font-size: 11px;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+            color: var(--sp-muted);
+        }
+        #specpage .sp-title {
+            margin: .15rem 0 .1rem;
+            font-size: 1.6rem;
+        }
+        #specpage .sp-muted {
+            margin: 0;
+            color: var(--sp-muted);
+            font-size: 13.5px;
+            max-width: none;
+        }
+        #specpage .sp-error {
+            margin: .5rem 0 0;
+            color: #8C2F39;
+            font-size: 13.5px;
+            max-width: 75ch;
+            white-space: pre-wrap;
+        }
+        #specpage .sp-actions {
+            display: flex;
+            gap: .5rem;
+        }
+        #specpage .sp-btn {
+            padding: .45rem .8rem;
+            font-size: .875rem;
+        }
+        #specpage .sp-tabs {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            display: flex;
+            gap: 2px;
+            max-width: 1180px;
+            margin: 0 auto;
+            background: #fff;
+            border-bottom: 1px solid var(--sp-rule);
+        }
+        #specpage .sp-tab {
+            padding: .7rem 1rem;
+            border: 0;
+            border-bottom: 2px solid transparent;
+            border-radius: 0;
+            background: transparent;
+            color: var(--sp-muted);
+            font-size: 13.5px;
+            font-weight: 400;
+            cursor: pointer;
+        }
+        #specpage .sp-tab:hover {
+            color: var(--sp-ink);
+        }
+        #specpage .sp-tab[aria-selected="true"] {
+            color: var(--sp-accent);
+            border-bottom-color: var(--sp-accent);
+            font-weight: 600;
+        }
+        #specpage .sp-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 232px;
+            gap: 36px;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 1.5rem 0 4rem;
+        }
+        #specpage nav {
+            position: sticky;
+            top: 3.5rem;
+            align-self: start;
+            max-height: calc(100vh - 5rem);
+            overflow-y: auto;
+            font-size: 13px;
+        }
+        #specpage nav .grp {
+            margin: 0 0 7px;
+            font-size: 10.5px;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--sp-muted);
+            font-weight: 600;
+        }
+        #specpage nav a {
+            display: flex;
+            gap: 9px;
+            padding: 2.5px 0 2.5px 10px;
+            margin-left: -12px;
+            border-left: 2px solid transparent;
+            text-decoration: none;
+            color: var(--sp-ink);
+        }
+        #specpage nav a:hover {
+            border-left-color: var(--sp-accent);
+            color: var(--sp-accent);
+        }
+        #specpage nav a .k {
+            flex: 0 0 auto;
+            min-width: 30px;
+            color: var(--sp-muted);
+            font-family: ui-monospace, Menlo, monospace;
+            font-size: 11.5px;
+        }
+        #specpage nav a .v {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #specpage .sp-h {
+            margin: 0 0 16px;
+            padding-bottom: 9px;
+            border-bottom: 1px solid var(--sp-rule);
+            font-size: 11.5px;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+            color: var(--sp-muted);
+        }
+        #specpage .sp-headline {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 32px 0 10px;
+        }
+        #specpage h4 {
+            margin: 0;
+            font-size: 17.5px;
+            letter-spacing: -.01em;
+            scroll-margin-top: 4rem;
+        }
+        #specpage p {
+            margin: 0 0 12px;
+            max-width: 68ch;
+            font-size: inherit;
+        }
+        #specpage ul.sp-facts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px 20px;
+            list-style: none;
+            max-width: 68ch;
+            margin: 0 0 13px;
+            padding: 9px 13px;
+            border: 1px solid var(--sp-rule);
+            border-radius: 8px;
+            background: var(--sp-raise);
+            font-size: 13px;
+        }
+        #specpage ul.sp-facts strong {
+            margin-right: 5px;
+            color: var(--sp-muted);
+            font-weight: 600;
+            font-size: 11px;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+        }
+        #specpage .sp-note {
+            color: var(--sp-muted);
+            font-size: 13.5px;
+        }
+        #specpage td.v {
+            font-family: ui-monospace, Menlo, monospace;
+            font-size: 13px;
+            word-break: break-all;
+        }
+        #specpage table.msg td.n a {
+            color: var(--sp-accent);
+            text-decoration: none;
+        }
+        #specpage table.msg tr.sub td.n {
+            padding-left: 28px;
+        }
+        #specpage table.msg tr.sub td {
+            color: var(--sp-muted);
+        }
+        #specpage table.msg tr.sub td.v {
+            color: inherit;
+        }
+        #specpage a.term {
+            color: inherit;
+            text-decoration: none;
+            border-bottom: 1px dotted var(--sp-muted);
+        }
+        #specpage a.term:hover {
+            color: var(--sp-accent);
+            border-bottom-color: var(--sp-accent);
+        }
+        #specpage .lbl {
+            margin: 16px 0 8px;
+        }
+        #specpage .tw {
+            overflow-x: auto;
+            margin: 0 0 16px;
+            border: 1px solid var(--sp-rule);
+            border-radius: 8px;
+        }
+        #specpage table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+        }
+        #specpage th {
+            padding: 9px 13px;
+            background: var(--sp-raise);
+            border-bottom: 1px solid var(--sp-rule);
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+            color: var(--sp-muted);
+        }
+        #specpage td {
+            padding: 8px 13px;
+            border-bottom: 1px solid var(--sp-rule-soft);
+            vertical-align: top;
+        }
+        #specpage tr:last-child td {
+            border-bottom: 0;
+        }
+        #specpage td.n {
+            font-family: ui-monospace, Menlo, monospace;
+            font-size: 12.5px;
+            white-space: nowrap;
+        }
+        #specpage h4.helpg {
+            margin: 22px 0 8px;
+            font-size: 12px;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: var(--sp-muted);
+        }
+        #specpage dl {
+            margin: 0 0 6px;
+            max-width: 74ch;
+        }
+        #specpage dt {
+            margin: 11px 0 3px;
+            scroll-margin-top: 4rem;
+        }
+        #specpage dt code,
+        #specpage td code {
+            padding: 1px 5px;
+            border: 1px solid var(--sp-rule);
+            border-radius: 4px;
+            background: var(--sp-rule-soft);
+            font-family: ui-monospace, Menlo, monospace;
+            font-size: 12.5px;
+        }
+        #specpage a:focus:not(:focus-visible),
+        #specpage button:focus:not(:focus-visible) {
+            box-shadow: none;
+        }
+        #specpage dt:target code {
+            background: var(--sp-accent);
+            border-color: var(--sp-accent);
+            color: #fff;
+        }
+        #specpage dd {
+            margin: 0;
+        }
+        #specpage pre {
+            overflow: auto;
+            margin: 0;
+            padding: 1rem;
+            border: 1px solid var(--sp-rule);
+            border-radius: 8px;
+            background: var(--sp-raise);
+            font-size: 12.5px;
+            line-height: 1.5;
+            tab-size: 2;
+        }
+        #specpage .printonly {
+            display: none;
+        }
+        @media (max-width: 900px) {
+            #spec-editor .se-body {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+            }
+            #spec-editor .se-editor {
+                border-right: 0;
+                border-bottom: 1px solid #ddd;
+            }
+            #specpage .sp-layout {
+                grid-template-columns: minmax(0, 1fr);
+            }
+            #specpage nav {
+                display: none;
+            }
+        }
+        /* On paper there are no tabs and no index: every pane prints, each on
+           its own page, after a contents page. */
+        @media print {
+            @page {
+                margin: 14mm 12mm;
+            }
+            body {
+                padding: 0;
+            }
+            #specpage {
+                font-size: 9pt;
+                line-height: 1.35;
+            }
+            #specpage .sp-actions,
+            #specpage .sp-tabs,
+            #specpage nav {
+                display: none !important;
+            }
+            #specpage .sp-layout {
+                display: block;
+                padding: 0;
+            }
+            #specpage .sp-pane[hidden] {
+                display: block !important;
+            }
+            #specpage .sp-pane {
+                break-before: page;
+            }
+            /* Print the view that is open in the output column, alone. */
+            #isoform {
+                display: block;
+                height: auto;
+            }
+            #isoform > :not(#output),
+            #out-bar {
+                display: none !important;
+            }
+            #output,
+            #out-rich,
+            #output #specpage {
+                display: block;
+                border: 0;
+                overflow: visible;
+            }
+            #specpage .printonly {
+                display: block;
+                break-after: page;
+            }
+            #specpage .printonly ul {
+                columns: 3;
+                column-gap: 10mm;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                font-size: 8pt;
+            }
+            #specpage .printonly li {
+                break-inside: avoid;
+            }
+            #specpage .printonly .k {
+                display: inline-block;
+                width: 26pt;
+                color: var(--sp-muted);
+                font-family: ui-monospace, Menlo, monospace;
+            }
+            #specpage .sp-field,
+            #specpage dd,
+            #specpage tr {
+                break-inside: avoid;
+            }
+            #specpage .sp-headline {
+                break-after: avoid;
+                margin-top: 14pt;
+            }
+            #specpage .tw {
+                overflow: visible;
+            }
+            #specpage thead {
+                display: table-header-group;
+            }
+            #specpage a.term {
+                border-bottom: 0;
+            }
+            #specpage pre {
+                white-space: pre-wrap;
+                font-size: 7.5pt;
+            }
+        }
     </style>
 </head>
 <body>
-<div id="isoform">
+<div id="isoform" role="main">
     <header>
-      <span style="float:right;" id="version"></span>
+      <span class="top-right"><span id="version"></span><button type="button" class="link-btn" onclick="document.getElementById('credits').showModal()">Credits</button></span>
         <svg class="logo" viewBox="0 0 113 33" xmlns="http://www.w3.org/2000/svg"><title>Moov</title><path d="m30.5593 4.18774h-29.71722c-.454013 0-.8254784.36365-.8254784.8081v23.05086c0 .5455.3508294.9091.8461174.9091h8.977081c.454 0 .8255-.3636.8255-.8081v-18.18208c0-.16162.1444-.30304.3095-.30304h1.8574c.1651 0 .3095.14142.3095.30304v18.18208c0 .4445.3715.8081.8255.8081h6.3768c.454 0 .8255-.3636.8255-.8081v-18.18208c0-.16162.1445-.30304.3095-.30304h1.878c.1651 0 .3096.14142.3096.30304v18.18208c0 .4445.3714.8081.8254.8081h9.0184c.454 0 .8255-.3636.8255-.8081v-19.89928c.0619-2.42429-1.4446-4.06068-3.7766-4.06068z"/><path d="m112.055 4.18774h-9.019c-.454 0-.825.36365-.825.8081v18.18216c0 .1616-.145.303-.31.303h-1.857c-.1652 0-.3096-.1414-.3096-.303v-18.18216c0-.44445-.3715-.8081-.8255-.8081h-9.0184c-.5159 0-.8461.36365-.8461.90911v8.06075c0 .0808 0 .1616.0207.2424l2.5177 12.8487c.3095 1.5758.9905 2.7071 2.559 2.7071h13.7032c1.568 0 2.249-1.1313 2.559-2.7071l2.517-12.8487c.021-.0808.021-.1616.021-.2424v-8.06075c-.041-.54546-.392-.90911-.887-.90911z"/><path d="m56.7682 4.18774h-16.2c-2.3526 0-3.8385 1.61619-3.8385 4.06068v16.64678c0 2.4444 1.4859 4.0606 3.8385 4.0606h16.2c2.3526 0 3.8385-1.6162 3.8385-4.0606v-16.64678c0-2.42429-1.4859-4.06068-3.8385-4.06068zm-6.8515 19.01046c0 .1616-.1444.303-.3095.303h-1.8573c-.1651 0-.3096-.1414-.3096-.303v-13.23258c0-.16162.1445-.30304.3096-.30304h1.8573c.1651 0 .3095.14142.3095.30304z"/><path d="m82.9979 4.18774h-16.2c-2.3526 0-3.8384 1.61619-3.8384 4.06068v16.64678c0 2.4444 1.4858 4.0606 3.8384 4.0606h16.2c2.3527 0 3.8385-1.6162 3.8385-4.0606v-16.64678c0-2.42429-1.4858-4.06068-3.8385-4.06068zm-6.8514 19.01046c0 .1616-.1445.303-.3096.303h-1.8573c-.1651 0-.3095-.1414-.3095-.303v-13.23258c0-.16162.1444-.30304.3095-.30304h1.8573c.1651 0 .3096.14142.3096.30304z"/></svg>
         <h1>ISO 8583 Message Parser</h1>
-            <p>
-                This tool converts ISO 8583 messages into JSON or a human-readable format using Moov's <a href="https://github.com/moov-io/iso8583">ISO 8583 library</a>. Pick a spec (or paste your own JSON/YAML spec), paste a packed message on the left, and the parsed version will be generated to the right. To build a message, paste its JSON and choose Pack.
+            <p id="intro">
+                This tool converts ISO 8583 messages into JSON or a human-readable format using Moov's <a href="https://github.com/moov-io/iso8583">ISO 8583 library</a>. Pick a spec, paste a packed message on the left, and the parsed version will be generated to the right. To build a message, paste its JSON and choose Pack JSON. To read the spec itself, field by field, choose View spec. To change a spec or paste your own JSON/YAML spec, choose Edit spec: the result is the Custom spec in the spec list, and it stays in this page until you reload it. To try the library on a message from its test data, pick a sample.
             </p>
             <p>
                 Everything runs in your browser; nothing is uploaded. On the built-in specs, human-readable output masks PAN, PIN, track, and EMV data. A custom spec can put that data in other fields, which are not masked. For example specs, see <a href="https://github.com/moov-io/iso8583/tree/master/examples/specs">examples/specs</a> or <a href="https://github.com/moov-io/iso8583/tree/master/test/testdata">test data</a>.
             </p>
     </header>
-    <div id="options">
-        <label>Spec:
+    <div id="options" class="ctl-grid">
+        <label for="specname">Spec:</label>
+        <div class="ctl">
             <select id="specname">
-                <option value="87ascii">ISO 8583 v1987 ASCII</option>
-                <option value="87hex">ISO 8583 v1987 Hex</option>
+                <optgroup label="Specs defined in Go">
+                    <option value="87ascii">ISO 8583 v1987 ASCII</option>
+                    <option value="87hex">ISO 8583 v1987 Hex</option>
+                    <option value="87">ISO 8583 v1987 ASCII, test data (iso8583.Spec87)</option>
+                </optgroup>
+                <optgroup label="Spec documents in examples/specs" class="spec-docs">
+                    <option value="87ascii.json">ISO 8583 v1987 ASCII, spec87ascii.json</option>
+                    <option value="87ascii.yaml">ISO 8583 v1987 ASCII, spec87ascii.yaml</option>
+                </optgroup>
+                <option value="custom">Custom spec (make one with Edit spec)</option>
             </select>
-        </label>
-        <label><input type="checkbox" id="ishex"> Input/output is hex (for binary messages)</label>
-        <textarea id="specinput" placeholder="Optional: paste a JSON or YAML spec here to use instead of the selected spec..."></textarea>
+            <button type="button" class="opt-btn" id="btn-spec" disabled onclick="showSpec()">View spec</button>
+            <button type="button" class="opt-btn secondary" id="btn-edit" disabled onclick="openSpecEditor()">Edit spec</button>
+            <button type="button" class="opt-btn secondary" id="btn-spec-file" aria-label="Open a spec file" title="Open a JSON or YAML spec file, up to 1 MB" disabled>Open file</button>
+            <input type="file" id="spec-file" accept=".json,.yaml,.yml,application/json,text/yaml" hidden>
+        </div>
     </div>
-    <textarea id="contentinput" name="contentinput" cols="80" rows="40" placeholder="Paste your ISO 8583 message here (or its JSON to pack)..." required></textarea>
-    <textarea id="contentoutput" name="contentoutput" cols="80" rows="40" readonly></textarea>
-
+    <div id="msgbar" class="ctl-grid">
+        <label for="sample">Message:</label>
+        <div class="ctl">
+            <select id="sample" disabled>
+                <option value="">Load a sample from the test data...</option>
+            </select>
+            <button type="button" class="opt-btn secondary" id="btn-msg-file" aria-label="Open a message file" title="Open a message file, up to 1 MB" disabled>Open file</button>
+            <input type="file" id="input-file" disabled hidden>
+        </div>
+        <div class="ctl-src" id="sample-src">
+            <span id="sample-hint">A sample is read with its own spec, and a file with the selected spec.</span>
+            <a id="sample-link" target="_blank" rel="noopener" hidden></a>
+        </div>
+        <label for="msgformat">Message format:</label>
+        <div class="ctl">
+            <select id="msgformat" aria-describedby="format-hint">
+                <option value="text">Text (characters as typed)</option>
+                <option value="hex">Hex digits (two per byte, for binary data)</option>
+            </select>
+        </div>
+        <div class="ctl-src" id="format-hint" title="Choose hex digits when the message has bytes that are not text, such as BCD or binary fields. Write each byte as two hex digits, for example 30 31 30 30 for 0100. Pack JSON then writes the packed message as hex digits too.">Hex digits: 30 31 30 30 is 0100. Use them for BCD or binary fields.</div>
+    </div>
+    <textarea id="contentinput" name="contentinput" cols="80" rows="40" placeholder="Paste your ISO 8583 message here (or its JSON to pack)..." aria-label="Message, or its JSON to pack" required></textarea>
     <div id="buttons">
-        <label for="buttons">View above content as:</label><br>
-        <button type="button" id="btn-json" disabled onclick="run(parseISO)">JSON</button>
-        <button type="button" id="btn-readable" disabled onclick="run(parseReadable)">Human-Readable</button>
-        <button type="button" id="btn-pack" disabled onclick="run(packISO)">Pack JSON</button>
+        <button type="button" id="btn-pack" disabled onclick="packMessage()">Pack JSON</button>
         <button type="button" onclick="clearForms()">Clear Form</button>
     </div>
-
-    <div>
-        <label for="input-file">Specify a file:</label><br>
-        <input type="file" id="input-file" disabled>
+    <div id="splitter" role="separator" aria-orientation="vertical" aria-label="Width of the message column" aria-controls="contentinput output" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50 percent" tabindex="0" title="Drag to resize. Double-click for half each."></div>
+    <div id="output">
+        <div id="out-bar">
+            <div id="out-tabs" role="tablist" aria-label="Output">
+                <button type="button" role="tab" id="tab-message" data-view="message" aria-controls="out-rich" aria-selected="true">Message</button>
+                <button type="button" role="tab" id="tab-readable" data-view="readable" aria-controls="out-text" aria-selected="false" tabindex="-1">Human-readable</button>
+                <button type="button" role="tab" id="tab-json" data-view="json" aria-controls="out-text" aria-selected="false" tabindex="-1">JSON</button>
+                <button type="button" role="tab" id="tab-spec" data-view="spec" aria-controls="specpage" aria-selected="false" tabindex="-1">Spec</button>
+            </div>
+            <button type="button" id="out-wide" aria-pressed="false" title="Show the output at full width" aria-label="Show the output at full width">
+                <svg class="grow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6"/></svg>
+                <svg class="shrink" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 9h-5V4M4 11h5v5M11 9l6-6M9 11l-6 6"/></svg>
+            </button>
+        </div>
+        <div id="out-rich" role="tabpanel" aria-labelledby="tab-message" tabindex="-1">Loading WebAssembly...</div>
+        <div id="out-text" role="tabpanel" aria-labelledby="tab-readable" hidden>
+            <div id="out-packed" hidden>
+                <h2>Packed message</h2>
+                <span id="out-packed-note"></span>
+                <button type="button" class="opt-btn secondary" id="btn-copy">Copy</button>
+            </div>
+            <textarea id="contentoutput" name="contentoutput" cols="80" rows="40" readonly aria-label="Output"></textarea>
+        </div>
+        <section id="specpage" role="tabpanel" aria-labelledby="tab-spec" hidden>
+            <div class="sp-top">
+                <div>
+                    <div class="sp-eyebrow" id="sp-eyebrow">Spec reference</div>
+                    <h2 class="sp-title" id="sp-name" tabindex="-1"></h2>
+                    <p id="sp-count" class="sp-muted"></p>
+                    <p id="sp-file" class="sp-muted"></p>
+                </div>
+                <div class="sp-actions">
+                    <button type="button" class="sp-btn" id="sp-back" hidden>Back to the message</button>
+                    <button type="button" class="sp-btn" onclick="window.print()">Print</button>
+                </div>
+            </div>
+            <div class="sp-tabs" role="tablist" aria-label="Spec">
+                <button type="button" class="sp-tab" role="tab" id="sp-tab-fields" data-pane="fields" aria-controls="sp-fields" aria-selected="true">Fields</button>
+                <button type="button" class="sp-tab" role="tab" id="sp-tab-help" data-pane="help" aria-controls="sp-help" aria-selected="false" tabindex="-1">Help</button>
+                <button type="button" class="sp-tab" role="tab" id="sp-tab-source" data-pane="source" aria-controls="sp-source" aria-selected="false" tabindex="-1">The spec</button>
+            </div>
+            <div class="sp-layout">
+                <div class="sp-main">
+                    <section class="printonly" id="sp-toc"></section>
+                    <section class="sp-pane" id="sp-fields" data-pane="fields" role="tabpanel" aria-labelledby="sp-tab-fields"></section>
+                    <section class="sp-pane" id="sp-help" data-pane="help" role="tabpanel" aria-labelledby="sp-tab-help" hidden></section>
+                    <section class="sp-pane" id="sp-source" data-pane="source" role="tabpanel" aria-labelledby="sp-tab-source" hidden></section>
+                </div>
+                <nav id="sp-nav" aria-label="Fields"></nav>
+            </div>
+        </section>
     </div>
+    <div id="out-status" class="vh" role="status" aria-live="polite"></div>
 </div>
+<dialog id="credits" aria-labelledby="cr-title">
+    <h2 id="cr-title">Credits</h2>
+    <ol>
+        <li><strong>The web UI</strong> was first published by <a href="https://github.com/SuyashSapkal" target="_blank" rel="noopener">@SuyashSapkal</a> in <a href="https://github.com/moov-io/iso8583/pull/498" target="_blank" rel="noopener">#498</a>, for <a href="https://github.com/moov-io/iso8583/issues/209" target="_blank" rel="noopener">#209</a>. It is based on the <a href="https://github.com/moov-io/ach/tree/master/docs/webui" target="_blank" rel="noopener">Moov ACH web UI</a>.</li>
+        <li><strong>The spec and message views</strong>, the spec editor and the samples were added by <a href="https://github.com/andresantoniuk" target="_blank" rel="noopener">@andresantoniuk</a>. The views take their layout from the <a href="https://fluxrig.org/docs/reference/protocol/iso8583/reference/" target="_blank" rel="noopener">fluxrig ISO 8583 reference</a>.</li>
+    </ol>
+    <p class="cr-note">The parser is Moov's <a href="https://github.com/moov-io/iso8583" target="_blank" rel="noopener">ISO 8583 library</a>, under the Apache License 2.0.</p>
+    <form method="dialog"><button class="opt-btn" autofocus>Close</button></form>
+</dialog>
+<dialog id="spec-editor" aria-labelledby="se-title">
+    <div class="se">
+        <div class="se-head">
+            <h2 id="se-title">Edit spec</h2>
+            <label>Start from:
+                <select id="se-base">
+                    <option value="87ascii">ISO 8583 v1987 ASCII</option>
+                    <option value="87hex">ISO 8583 v1987 Hex</option>
+                    <option value="87">ISO 8583 v1987 ASCII, test data (iso8583.Spec87)</option>
+                    <option value="87ascii.json">ISO 8583 v1987 ASCII, spec87ascii.json</option>
+                    <option value="87ascii.yaml">ISO 8583 v1987 ASCII, spec87ascii.yaml</option>
+                    <option value="minimal">A minimal spec</option>
+                </select>
+            </label>
+            <label class="se-file">Open a JSON or YAML file, up to 1 MB: <input type="file" id="se-file" accept=".json,.yaml,.yml,application/json,text/yaml"></label>
+        </div>
+        <div class="se-body">
+            <div class="se-editor">
+                <pre class="se-gutter" id="se-gutter" aria-hidden="true">1</pre>
+                <textarea id="se-text" wrap="off" spellcheck="false" autocomplete="off" aria-label="Spec text, JSON or YAML"></textarea>
+            </div>
+            <aside class="se-side">
+                <div id="se-check" class="se-check" role="status"></div>
+                <div class="se-compare">
+                    <label>Changes from
+                        <select id="se-compare">
+                            <option value="87ascii">ISO 8583 v1987 ASCII</option>
+                            <option value="87hex">ISO 8583 v1987 Hex</option>
+                            <option value="87">ISO 8583 v1987 ASCII, test data (iso8583.Spec87)</option>
+                            <option value="87ascii.json">ISO 8583 v1987 ASCII, spec87ascii.json</option>
+                            <option value="87ascii.yaml">ISO 8583 v1987 ASCII, spec87ascii.yaml</option>
+                        </select>
+                    </label>
+                </div>
+                <pre id="se-changes" class="se-changes"></pre>
+            </aside>
+        </div>
+        <div class="se-foot">
+            <span class="se-hint">The custom spec stays in this page until you reload it. Tab indents, Shift+Tab leaves the editor, Esc closes, Ctrl+Enter uses the spec.</span>
+            <button type="button" class="opt-btn secondary" onclick="closeSpecEditor()">Cancel</button>
+            <button type="button" class="opt-btn" id="se-use" onclick="useEditedSpec()">Use this spec</button>
+        </div>
+    </div>
+</dialog>
 </body>
 <script>
     let readGeneration = 0;
+
+    // call runs one of the functions that the spec and message views use.
+    // They return {ok, value} or {ok, error}, so an error message is never
+    // taken for a result.
+    const call = function(name, ...args) {
+        const fn = window[name]
+        if (typeof fn !== "function") {
+            return {error: "WebAssembly is still loading."}
+        }
+        const result = fn(...args)
+        if (result && typeof result === "object" && "ok" in result) {
+            return result.ok ? {value: result.value} : {error: String(result.error)}
+        }
+        return {error: "This page needs a newer WebAssembly module. Reload the page."}
+    }
+
+    // announce tells a screen reader what changed in the output.
+    const announce = function(text) {
+        const status = document.getElementById("out-status")
+        status.textContent = ""
+        setTimeout(() => { status.textContent = text }, 50)
+    }
 
     const run = function(fn, input = contentinput.value) {
         if (typeof fn !== "function") {
             contentoutput.value = "WebAssembly is still loading."
             return
         }
-        contentoutput.value = fn(specname.value, specinput.value, input, ishex.checked)
+        contentoutput.value = fn(specname.value, currentSpecText(), input, msgformat.value === "hex")
         contentoutput.setSelectionRange(0,0)
-        contentoutput.focus()
+        contentoutput.scrollTop = 0
     }
 
     const clearForms = function() {
@@ -203,31 +1273,994 @@
         contentinput.value = ""
         contentoutput.value = ""
         document.getElementById('input-file').value = ''
+        document.getElementById('sample').value = ''
+        setMessageSource(null)
+        readOutput()
     }
+
+    // The spec page shows the selected or pasted spec as the library reads it:
+    // one section per field, a glossary of the words it uses, and the exported
+    // document. Everything is written with textContent, because a pasted spec
+    // is data and its descriptions must never become markup.
+    const el = function(tag, props = {}, ...children) {
+        const node = document.createElement(tag)
+        Object.assign(node, props)
+        for (const child of children) {
+            if (child !== null && child !== undefined && child !== "") {
+                node.append(child)
+            }
+        }
+        return node
+    }
+
+    const anchor = (prefix, key) => prefix + "-" + String(key).replace(/[^A-Za-z0-9]/g, "-")
+
+    // termLink writes a word the Help tab explains: a link to its entry, with
+    // the one-line explanation on hover.
+    const termLink = function(word, hint) {
+        if (!word) {
+            return ""
+        }
+        if (!hint) {
+            return word
+        }
+        return el("a", {className: "term", href: "#" + anchor("t", word), title: hint, textContent: word})
+    }
+
+    const fieldTitle = row => "Field " + row.path + (row.description ? " \u00B7 " + row.description : "")
+
+    // selectTab marks one tab of a tab list as selected. Only the selected
+    // tab is in the Tab order; the arrow keys move between the tabs.
+    const selectTab = function(tabs, selected) {
+        for (const tab of tabs) {
+            const on = tab === selected
+            tab.setAttribute("aria-selected", String(on))
+            tab.tabIndex = on || (!selected && tab === tabs[0]) ? 0 : -1
+        }
+    }
+
+    const tabKeys = function(list, activate) {
+        list.addEventListener("keydown", (event) => {
+            const tabs = [...list.querySelectorAll('[role="tab"]')].filter(t => !t.hidden)
+            const i = tabs.indexOf(document.activeElement)
+            if (i < 0) {
+                return
+            }
+            const next = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1}[event.key]
+            if (next === undefined) {
+                return
+            }
+            event.preventDefault()
+            const tab = tabs[(next + tabs.length) % tabs.length]
+            tab.focus()
+            activate(tab)
+        })
+    }
+
+    const showPane = function(name) {
+        document.getElementById("sp-count").textContent = headers.spec || ""
+        const tabs = [...specpage.querySelectorAll(".sp-tab")]
+        selectTab(tabs, tabs.find(t => t.dataset.pane === name))
+        for (const pane of specpage.querySelectorAll(".sp-pane")) {
+            pane.hidden = pane.dataset.pane !== name
+        }
+        for (const group of specpage.querySelectorAll("nav [data-pane]")) {
+            group.hidden = group.dataset.pane !== name
+        }
+    }
+
+    // goTo shows the pane that holds an anchor and scrolls to it.
+    const goTo = function(id) {
+        const target = document.getElementById(id)
+        if (!target) {
+            return
+        }
+        showPane(target.closest(".sp-pane").dataset.pane)
+        target.scrollIntoView({block: "start"})
+        target.focus({preventScroll: true})
+        history.replaceState(null, "", "#" + id)
+    }
+
+    const facts = function(row) {
+        const list = el("ul", {className: "sp-facts"})
+        const add = (label, value) => {
+            if (value) {
+                list.append(el("li", {}, el("strong", {textContent: label}), value))
+            }
+        }
+        add("Wire type", termLink(row.type, row.typeHint))
+        add("Length", row.length)
+        add("Encoding", termLink(row.enc, row.encHint))
+        add("Length prefix", termLink(row.prefix, row.prefixHint))
+        add("Padding", row.padding)
+        return list
+    }
+
+    const subfieldTable = function(row, rows) {
+        const children = rows.filter(r => r.path.startsWith(row.path + "."))
+        const tlv = row.layoutKey === "BER-TLV" || row.layoutKey === "tagged"
+        const withPositions = children.some(r => r.positions)
+        const heads = [tlv ? "Tag" : "#"]
+        if (withPositions) {
+            heads.push("Positions")
+        }
+        heads.push("Description", "Wire type", "Length", "Encoding", "Length prefix", "Padding")
+
+        const body = el("tbody")
+        for (const child of children) {
+            const cells = [el("td", {className: "n", textContent: child.path.slice(row.path.length + 1)})]
+            if (withPositions) {
+                cells.push(el("td", {className: "n", textContent: child.positions || ""}))
+            }
+            cells.push(
+                el("td", {textContent: child.description || ""}),
+                el("td", {}, termLink(child.type, child.typeHint)),
+                el("td", {textContent: child.length || ""}),
+                el("td", {}, termLink(child.enc, child.encHint)),
+                el("td", {}, termLink(child.prefix, child.prefixHint)),
+                el("td", {textContent: child.padding || ""}))
+            body.append(el("tr", {}, ...cells))
+        }
+        return el("div", {className: "tw"}, el("table", {},
+            el("thead", {}, el("tr", {}, ...heads.map(h => el("th", {textContent: h})))), body))
+    }
+
+    // The header of the page says which view is open.
+    let headers = {}
+
+    const renderSpec = function(view, input) {
+        const top = view.rows.filter(r => r.depth === 0)
+        const subCount = view.rows.length - top.length
+
+        document.getElementById("sp-name").textContent = view.file ? specLabel(specname.value) : (view.name || "Custom spec")
+        document.getElementById("sp-file").replaceChildren(...(view.file
+            ? ["Defined in ", fileLink(view.file, view.fileURL), " in moov-io/iso8583."]
+            : [customSpec.file ? "A custom spec, from the file " + customSpec.file + "." : "A custom spec, made in this page."]))
+        headers = {
+            spec: top.length + (top.length === 1 ? " field" : " fields") +
+                (subCount > 0 ? ", " + subCount + (subCount === 1 ? " subfield" : " subfields") : "") +
+                (view.name ? "" : ". Built-in spec."),
+        }
+
+        // Fields: the spec alone, whatever the parser holds.
+        const fields = document.getElementById("sp-fields")
+        fields.replaceChildren(el("h3", {className: "sp-h", textContent: "Fields"}))
+        for (const row of top) {
+            const title = el("h4", {id: anchor("f", row.path), tabIndex: -1, textContent: fieldTitle(row)})
+            const section = el("div", {className: "sp-field"}, el("div", {className: "sp-headline"}, title), facts(row))
+            if (row.layout && row.type === "Bitmap") {
+                section.append(el("p", {className: "sp-note", textContent: row.layout.charAt(0).toUpperCase() + row.layout.slice(1) + "."}))
+            }
+            if (row.children > 0) {
+                const label = el("p", {className: "lbl"}, el("strong", {textContent: "Subfields"}), " (",
+                    termLink(row.layoutKey, (view.terms.find(t => t.key === row.layoutKey) || {}).short), ")")
+                section.append(label)
+                if (row.layout) {
+                    section.append(el("p", {className: "sp-note", textContent: row.layout.charAt(0).toUpperCase() + row.layout.slice(1) + "."}))
+                }
+                section.append(subfieldTable(row, view.rows))
+            }
+            fields.append(section)
+        }
+
+        // Help: the words this spec uses, grouped.
+        const help = document.getElementById("sp-help")
+        help.replaceChildren(el("h3", {className: "sp-h", textContent: "Help"}),
+            el("p", {textContent: "Each field shows what the spec says about its bytes. A word with a dotted underline is explained here; hover over it for the short version."}))
+        let group = ""
+        let list = null
+        for (const t of view.terms) {
+            if (t.group !== group) {
+                group = t.group
+                help.append(el("h4", {className: "helpg", id: anchor("g", group), tabIndex: -1, textContent: group}))
+                list = el("dl")
+                help.append(list)
+            }
+            list.append(el("dt", {id: anchor("t", t.key), tabIndex: -1}, el("code", {textContent: t.key})), el("dd", {textContent: t.long}))
+        }
+
+        // The spec as the library exports it.
+        document.getElementById("sp-source").replaceChildren(
+            el("h3", {className: "sp-h", textContent: "The spec"}),
+            el("p", {textContent: "This is the spec as the library exports it, so it shows what an import kept, not only what was typed."}),
+            el("pre", {textContent: view.source}))
+
+        // Index beside the fields, and a contents page for print.
+        const fieldIndex = el("div", {}, el("div", {className: "grp", textContent: "Fields"}))
+        fieldIndex.dataset.pane = "fields"
+        const toc = el("ul")
+        for (const row of top) {
+            fieldIndex.append(el("a", {href: "#" + anchor("f", row.path), title: fieldTitle(row)},
+                el("span", {className: "k", textContent: row.path}),
+                el("span", {className: "v", textContent: row.description || ""})))
+            toc.append(el("li", {}, el("span", {className: "k", textContent: row.path}), row.description || ""))
+        }
+        const helpIndex = el("div", {}, el("div", {className: "grp", textContent: "Help"}))
+        helpIndex.dataset.pane = "help"
+        for (const name of [...new Set(view.terms.map(t => t.group))]) {
+            helpIndex.append(el("a", {href: "#" + anchor("g", name)}, el("span", {className: "v", textContent: name})))
+        }
+        document.getElementById("sp-nav").replaceChildren(fieldIndex, helpIndex)
+        document.getElementById("sp-toc").replaceChildren(el("h3", {className: "sp-h", textContent: "Contents"}), toc)
+    }
+
+    // The output column shows one view at a time: the message as a table of
+    // fields, the library's human-readable text, its JSON, or the spec. The
+    // message is read again when it, the spec or the hex box changes.
+    const outRich = document.getElementById("out-rich")
+    const readViews = ["message", "readable", "json", "spec"]
+    let outView = "message"
+
+    const outText = document.getElementById("out-text")
+
+    const setOutView = function(view) {
+        outView = view
+        const tabs = [...document.querySelectorAll("#out-tabs button")]
+        const selected = tabs.find(t => t.dataset.view === view)
+        selectTab(tabs, selected)
+        outRich.hidden = view !== "message"
+        specpage.hidden = view !== "spec"
+        outText.hidden = view === "message" || view === "spec"
+        document.getElementById("out-packed").hidden = view !== "packed"
+        contentoutput.classList.toggle("wrap", view === "packed")
+        if (selected && !outText.hidden) {
+            outText.setAttribute("aria-labelledby", selected.id)
+        } else if (view === "packed") {
+            outText.removeAttribute("aria-labelledby")
+            outText.setAttribute("aria-label", "Packed message")
+        }
+    }
+
+    const outNote = function(text, className = "out-note") {
+        outRich.replaceChildren(el("p", {className: className, textContent: text}))
+    }
+
+    // messageView is the first view: the message table, or the human-readable
+    // text when an older WebAssembly module has no message table.
+    const messageView = () => typeof window.describeSpec === "function" ? "message" : "readable"
+
+    // showError says what went wrong where the user looks: in the message
+    // view, or in the text output with an older module.
+    const showError = function(text, detail) {
+        if (messageView() === "message") {
+            setOutView("message")
+            outError(text, detail)
+            return
+        }
+        setOutView("readable")
+        contentoutput.value = text + (detail ? "\n" + detail : "")
+        announce(text)
+    }
+
+    // outError says what went wrong in a plain sentence, with the library's
+    // message below it.
+    const outError = function(text, detail) {
+        outRich.replaceChildren(el("p", {className: "out-error"}, text,
+            detail ? el("span", {className: "out-detail", textContent: detail}) : ""))
+        announce(text)
+    }
+
+    // Where the message and the spec come from, so a reader can open the
+    // original file in the repository.
+    let messageSource = null
+
+    const sampleHint = document.getElementById("sample-hint")
+    let sampleHintText = sampleHint.textContent
+    const sizeText = (bytes) => bytes < 1024 ? bytes + " bytes" : (bytes / 1024).toFixed(1) + " KB"
+
+    const setMessageSource = function(source) {
+        messageSource = source
+        const link = document.getElementById("sample-link")
+        const hint = sampleHint
+        hint.textContent = source && source.name
+            ? "File " + source.name + ", " + sizeText(source.size) + ", read with the selected spec."
+            : sampleHintText
+        if (source && source.url) {
+            link.href = source.url
+            link.textContent = source.path
+            link.title = "Open " + source.path + " in the repository"
+        }
+        link.hidden = !(source && source.url)
+        hint.hidden = !link.hidden
+    }
+
+    const fileLink = (path, url) => el("a", {href: url, target: "_blank", rel: "noopener", title: "Open " + path + " in the repository", textContent: path})
+
+    // specSource says where the spec comes from: its file for a built-in spec.
+    const specSource = function(view) {
+        if (view.file) {
+            return [el("strong", {textContent: specLabel(specname.value)}), ", defined in ", fileLink(view.file, view.fileURL)]
+        }
+        return [el("strong", {textContent: view.name || "Custom spec"}),
+            customSpec.file ? ", a custom spec from the file " + customSpec.file : ", a custom spec made in this page"]
+    }
+
+    // emptyValue marks a value that is empty after the library read it. When
+    // the field has padding, the field held only padding characters, for
+    // example an amount of all zeros.
+    const emptyValue = (row) => row.padding
+        ? el("span", {className: "empty", textContent: "(only padding)", title: "The field holds only padding characters (" + row.padding + "), which the library removes when it reads the value."})
+        : el("span", {className: "empty", textContent: "(empty)"})
+
+    // renderMessage shows the fields the message carries, in order: the field
+    // and what the spec says about it on the left, the value on the right.
+    const renderMessage = function() {
+        // A fixed-width field can end in spaces, so the message goes to the
+        // library as typed; trimming only tells an empty box.
+        const input = contentinput.value
+        if (!input.trim()) {
+            outNote("Paste a packed message on the left, open a file, or pick a sample. Its fields show here, read with the selected spec.")
+            return
+        }
+        const out = call("describeSpec", specname.value, currentSpecText(), input, msgformat.value === "hex")
+        if (out.error) {
+            outError("The spec does not load, so the message cannot be read.", out.error)
+            return
+        }
+        const view = JSON.parse(out.value)
+        if (view.messageError) {
+            const hint = input.trim().startsWith("{")
+                ? " This looks like JSON: choose Pack JSON to build the message."
+                : " Check the spec and the message format."
+            outError("The message does not read with this spec." + hint, view.messageError)
+            return
+        }
+        const values = view.values || {}
+        const present = new Set(view.present || [])
+        const rows = view.rows.filter(r => present.has(r.path))
+        // A composite can keep TLV tags that its spec does not define. They
+        // have a value but no row in the spec, so they get a row here, after
+        // the other subfields of their field.
+        const known = new Set(view.rows.map(r => r.path))
+        for (const path of view.present || []) {
+            if (known.has(path) || !(path in values) || !path.includes(".")) {
+                continue
+            }
+            const parent = path.slice(0, path.lastIndexOf("."))
+            let at = rows.length
+            for (let i = rows.length - 1; i >= 0; i--) {
+                if (rows[i].path === parent || rows[i].path.startsWith(parent + ".")) {
+                    at = i + 1
+                    break
+                }
+            }
+            rows.splice(at, 0, {path: path, depth: path.split(".").length - 1, unknown: true,
+                description: "Not in the spec: a tag that the library keeps as binary data"})
+        }
+        const top = rows.filter(r => r.depth === 0)
+        const body = el("tbody")
+        for (const row of rows) {
+            const id = row.path.split(".")[0]
+            const number = el("a", {href: "#" + anchor("f", id), className: "n", title: "Definition of field " + id, textContent: row.path})
+            number.dataset.field = id
+            const meta = [row.type, row.length, row.enc].filter(Boolean).join(" \u00B7 ")
+            body.append(el("tr", {className: (row.depth > 0 ? "sub" : "") + (row.unknown ? " unknown" : "")},
+                el("td", {className: "f"}, el("div", {className: "fg"}, number, el("span", {textContent: row.description || ""}), el("div", {className: "meta", textContent: meta}))),
+                el("td", {className: "v"}, values[row.path] === "" ? emptyValue(row) : (values[row.path] || ""))))
+        }
+        const sources = [el("p", {className: "out-src"}, "Spec: ", ...specSource(view))]
+        if (messageSource && messageSource.url) {
+            sources.push(el("p", {className: "out-src"}, "Message: sample ", fileLink(messageSource.path, messageSource.url)))
+        } else if (messageSource) {
+            sources.push(el("p", {className: "out-src", textContent: "Message: file " + messageSource.name}))
+        }
+        outRich.replaceChildren(
+            el("div", {className: "out-head"},
+                el("strong", {textContent: values["0"] ? "MTI " + values["0"] : "Message"}),
+                el("span", {textContent: top.length + (top.length === 1 ? " field" : " fields")})),
+            ...sources,
+            el("p", {className: "out-note", textContent: "Values are masked as in the human-readable output. A field number opens its definition in the spec."}),
+            el("table", {}, body))
+        announce("Message read: " + top.length + (top.length === 1 ? " field." : " fields."))
+    }
+
+    // showSpec opens the spec in the output column, at a field if one is given.
+    const showSpec = function(field) {
+        const input = contentinput.value
+        const out = call("describeSpec", specname.value, currentSpecText(), input, msgformat.value === "hex")
+        if (out.error) {
+            // The spec did not load. Say why where the user looks.
+            setOutView("message")
+            outError("The spec does not load.", out.error)
+            return
+        }
+        const view = JSON.parse(out.value)
+        const scroll = specpage.scrollTop
+        const pane = outView === "spec" ? (specpage.querySelector('.sp-tab[aria-selected="true"]') || {dataset: {}}).dataset.pane : null
+        renderSpec(view, input)
+        setOutView("spec")
+        showPane(pane || "fields")
+        const back = document.getElementById("sp-back")
+        back.hidden = typeof field !== "string"
+        back.dataset.field = typeof field === "string" ? field : ""
+        if (typeof field === "string") {
+            goTo(anchor("f", field))
+        } else {
+            specpage.scrollTop = pane ? scroll : 0
+        }
+    }
+
+    document.getElementById("sp-back").addEventListener("click", (event) => {
+        const field = event.currentTarget.dataset.field
+        readOutput("message")
+        const link = outRich.querySelector('a.n[data-field="' + CSS.escape(field) + '"]')
+        if (link) {
+            link.focus()
+        } else {
+            outRich.focus()
+        }
+    })
+
+    const readOutput = function(view = outView) {
+        if (!readViews.includes(view)) {
+            view = "message"
+        }
+        if (view === "spec") {
+            showSpec()
+            return
+        }
+        setOutView(view)
+        if (view === "message") {
+            renderMessage()
+        } else {
+            run(view === "json" ? parseISO : parseReadable)
+        }
+    }
+
+    const packMessage = function() {
+        clearTimeout(readTimer)
+        readGeneration++
+        setOutView("packed")
+        run(window.packISO)
+        document.getElementById("out-packed-note").textContent = msgformat.value === "hex"
+            ? "As hex digits, from the JSON on the left."
+            : "As text, from the JSON on the left."
+        announce("Message packed.")
+    }
+
+    document.getElementById("btn-copy").addEventListener("click", () => {
+        navigator.clipboard.writeText(contentoutput.value).then(
+            () => announce("Copied."),
+            () => {
+                contentoutput.select()
+                announce("Select the text and copy it.")
+            })
+    })
+
+    document.getElementById("out-tabs").addEventListener("click", (event) => {
+        const tab = event.target.closest("button[data-view]")
+        if (tab) {
+            readOutput(tab.dataset.view)
+        }
+    })
+    tabKeys(document.getElementById("out-tabs"), (tab) => readOutput(tab.dataset.view))
+    tabKeys(specpage.querySelector(".sp-tabs"), (tab) => showPane(tab.dataset.pane))
+    outRich.addEventListener("click", (event) => {
+        const link = event.target.closest("a.n")
+        if (link) {
+            event.preventDefault()
+            showSpec(link.dataset.field)
+        }
+    })
+
+    // Column widths: the splitter sets the width of the left column.
+    const splitter = document.getElementById("splitter")
+    const minColumn = 288
+    let leftFraction = 0
+    const setLeftWidth = function(px) {
+        const total = isoform.clientWidth
+        const width = Math.max(minColumn, Math.min(total - minColumn - splitter.offsetWidth, px))
+        isoform.style.gridTemplateColumns = width + "px 1rem minmax(0, 1fr)"
+        leftFraction = width / total
+        const percent = String(Math.round(leftFraction * 100))
+        splitter.setAttribute("aria-valuenow", percent)
+        splitter.setAttribute("aria-valuetext", percent + " percent")
+    }
+    // Below 900px the page has one column, no splitter and no full width:
+    // the desktop sizing comes back when the page is wide again.
+    const narrow = window.matchMedia("(max-width: 900px)")
+    window.addEventListener("resize", () => {
+        if (!narrow.matches && leftFraction) {
+            setLeftWidth(leftFraction * isoform.clientWidth)
+        }
+    })
+    const leftWidth = () => document.getElementById("contentinput").getBoundingClientRect().width
+    splitter.addEventListener("pointerdown", (event) => {
+        event.preventDefault()
+        splitter.setPointerCapture(event.pointerId)
+        splitter.classList.add("dragging")
+    })
+    splitter.addEventListener("pointermove", (event) => {
+        if (splitter.hasPointerCapture(event.pointerId)) {
+            setLeftWidth(event.clientX - isoform.getBoundingClientRect().left - splitter.offsetWidth / 2)
+        }
+    })
+    splitter.addEventListener("pointerup", (event) => {
+        splitter.releasePointerCapture(event.pointerId)
+        splitter.classList.remove("dragging")
+    })
+    const resetColumns = function() {
+        isoform.style.gridTemplateColumns = ""
+        leftFraction = 0
+        splitter.setAttribute("aria-valuenow", "50")
+        splitter.setAttribute("aria-valuetext", "50 percent")
+    }
+    splitter.addEventListener("dblclick", resetColumns)
+    splitter.addEventListener("keydown", (event) => {
+        const step = event.shiftKey ? 128 : 32
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault()
+            setLeftWidth(leftWidth() + (event.key === "ArrowLeft" ? -step : step))
+        } else if (event.key === "Home" || event.key === "End") {
+            event.preventDefault()
+            setLeftWidth(event.key === "Home" ? 0 : isoform.clientWidth)
+        }
+    })
+
+    // Full width: the output takes the whole page, and the spec gets its index.
+    const wideButton = document.getElementById("out-wide")
+    const setWide = function(wide) {
+        isoform.classList.toggle("out-wide", wide)
+        wideButton.setAttribute("aria-pressed", String(wide))
+        const label = wide ? "Show the message input again" : "Show the output at full width"
+        wideButton.title = label
+        wideButton.setAttribute("aria-label", label)
+    }
+    wideButton.addEventListener("click", () => setWide(!isoform.classList.contains("out-wide")))
+    narrow.addEventListener("change", () => {
+        if (narrow.matches) {
+            setWide(false)
+            isoform.style.gridTemplateColumns = ""
+        } else if (leftFraction) {
+            setLeftWidth(leftFraction * isoform.clientWidth)
+        }
+    })
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && isoform.classList.contains("out-wide") && !editor.open) {
+            setWide(false)
+        }
+    })
+
+    let readTimer = 0
+    contentinput.addEventListener("input", () => {
+        // Typing wins over a file or sample that is still being read.
+        readGeneration++
+        setMessageSource(null)
+        document.getElementById("sample").value = ""
+        clearTimeout(readTimer)
+        if (readViews.includes(outView)) {
+            readTimer = setTimeout(() => {
+                if (readViews.includes(outView)) {
+                    readOutput()
+                }
+            }, 300)
+        }
+    })
+    const formatHint = document.getElementById("format-hint")
+    const formatHintText = formatHint.textContent
+    msgformat.addEventListener("change", () => {
+        formatHint.textContent = formatHintText
+        if (outView === "packed") {
+            packMessage()
+        } else if (readViews.includes(outView)) {
+            readOutput()
+        }
+    })
+
+    specpage.addEventListener("click", (event) => {
+        const tab = event.target.closest(".sp-tab")
+        if (tab) {
+            showPane(tab.dataset.pane)
+            return
+        }
+        const link = event.target.closest("a[href^='#']")
+        if (link) {
+            event.preventDefault()
+            goTo(link.getAttribute("href").slice(1))
+        }
+    })
 
     if (typeof parseISO !== "function") {
         contentoutput.value = "Loading WebAssembly..."
     }
 
+    // The custom spec is made in the spec editor and kept in this page only.
+    // When "Custom spec" is selected, the page sends its text to the library
+    // in place of a built-in spec.
+    const customSpec = {text: "", compare: "87ascii", file: ""}
+
+    // Checks on a file before the page reads it. A message or spec of more
+    // than 1 MB is not a message or a spec, and reading it would only make
+    // the page slow.
+    const maxFileBytes = 1024 * 1024
+    const fileProblem = function(file, kind) {
+        if (file.size === 0) {
+            return file.name + " is empty."
+        }
+        if (file.size > maxFileBytes) {
+            return file.name + " is " + (file.size / 1048576).toFixed(1) + " MB. The page reads " + kind + " files up to 1 MB."
+        }
+        if (kind === "spec" && !/\.(json|ya?ml)$/i.test(file.name)) {
+            return file.name + " is not a spec file. A spec file is JSON or YAML, with a name that ends in .json, .yaml or .yml."
+        }
+        return ""
+    }
+
+    // readSpecFile reads a spec file as text, after the checks.
+    const readSpecFile = function(file) {
+        const problem = fileProblem(file, "spec")
+        if (problem) {
+            return Promise.reject(new Error(problem))
+        }
+        return file.arrayBuffer().then((buffer) => {
+            try {
+                return new TextDecoder("utf-8", {fatal: true}).decode(buffer)
+            } catch (e) {
+                throw new Error(file.name + " is not text. A spec file is JSON or YAML text in UTF-8.")
+            }
+        })
+    }
+    let lastBuiltin = specname.value
+
+    const minimalSpec = [
+        "name: My spec",
+        "fields:",
+        "    \"0\":",
+        "        type: String",
+        "        length: 4",
+        "        description: Message Type Indicator",
+        "        enc: ASCII",
+        "        prefix: ASCII.Fixed",
+        "    \"1\":",
+        "        type: Bitmap",
+        "        length: 8",
+        "        description: Bitmap",
+        "        enc: HexToASCII",
+        "        prefix: Hex.Fixed",
+        ""].join("\n")
+
+    const currentSpecText = () => specname.value === "custom" ? customSpec.text : ""
+
+    const specLabel = (name) => {
+        const option = [...specname.options].find((o) => o.value === name)
+        return option ? option.text : name
+    }
+
+    const readCheck = function(text) {
+        const out = call("checkSpec", "", text, "", false)
+        return out.error ? {ok: false, error: out.error} : JSON.parse(out.value)
+    }
+
+    const editor = document.getElementById("spec-editor")
+    const seText = document.getElementById("se-text")
+    const seGutter = document.getElementById("se-gutter")
+    const seBase = document.getElementById("se-base")
+    const seCompare = document.getElementById("se-compare")
+    let seOpenedText = ""
+    let seLoadedText = ""
+    let seLastBase = seBase.value
+    let seTimer = 0
+    // seFile is the spec file that the editor text was loaded from, if any.
+    let seFile = {name: "", text: ""}
+    // A spec file is read in the background. A newer action, such as typing
+    // in the editor, closing it or choosing another spec, makes an older read
+    // count for nothing.
+    let seReadGen = 0
+    let specReadGen = 0
+    let seDiffed = {text: null, compare: null, out: ""}
+
+    // seChanges lists the changes from the compared spec. The diff runs
+    // again only when the text or the compared spec changed.
+    const seChanges = function() {
+        if (seDiffed.text !== seText.value || seDiffed.compare !== seCompare.value) {
+            const out = call("diffSpec", seCompare.value, seText.value, "", false)
+            seDiffed = {text: seText.value, compare: seCompare.value, out: out.error ? "The changes cannot be listed: " + out.error : out.value}
+        }
+        return seDiffed.out
+    }
+
+    const seCheck = function() {
+        clearTimeout(seTimer)
+        const check = readCheck(seText.value)
+        const box = document.getElementById("se-check")
+        box.className = "se-check " + (check.ok ? "ok" : "bad")
+        box.textContent = check.ok
+            ? "The library reads this spec: " + (check.name || "no name") + ", " + check.fields + " fields."
+            : check.error
+        document.getElementById("se-use").disabled = !check.ok
+        document.getElementById("se-changes").textContent = check.ok
+            ? seChanges()
+            : "The changes show when the library can read the spec."
+        return check
+    }
+
+    const seRefresh = function() {
+        const lines = seText.value.split("\n").length
+        let numbers = ""
+        for (let i = 1; i <= lines; i++) {
+            numbers += i + "\n"
+        }
+        seGutter.textContent = numbers
+        seGutter.scrollTop = seText.scrollTop
+        clearTimeout(seTimer)
+        seTimer = setTimeout(seCheck, 250)
+    }
+
+    const seSetText = function(text) {
+        seText.value = text
+        seLoadedText = text
+        seText.scrollTop = 0
+        seText.setSelectionRange(0, 0)
+        seRefresh()
+        seCheck()
+    }
+
+    const seTextFor = function(base) {
+        if (base === "minimal") {
+            return minimalSpec
+        }
+        const out = call("exportSpec", base, "", "", false)
+        return out.error ? "# The spec could not be exported: " + out.error + "\n" : out.value
+    }
+
+    // openSpecEditor opens the editor on the selected spec, or on the text of
+    // a spec file when one is given.
+    const openSpecEditor = function(file) {
+        seReadGen++
+        specReadGen++
+        const hasCustom = specname.value === "custom" && customSpec.text !== ""
+        const base = hasCustom ? customSpec.compare : (specname.value === "custom" ? lastBuiltin : specname.value)
+        seBase.value = base
+        seLastBase = base
+        seCompare.value = base
+        let text = hasCustom ? customSpec.text : seTextFor(base)
+        seFile = hasCustom && customSpec.file ? {name: customSpec.file, text: customSpec.text} : {name: "", text: ""}
+        if (file && file.name) {
+            text = file.text
+            seFile = file
+        }
+        seOpenedText = text
+        seSetText(text)
+        document.getElementById("se-file").value = ""
+        editor.showModal()
+        seText.focus()
+    }
+
+    const closeSpecEditor = function() {
+        if (seText.value !== seOpenedText && !confirm("Discard your edits to the spec?")) {
+            return
+        }
+        seReadGen++
+        editor.close()
+        if (specname.value === "custom" && customSpec.text === "") {
+            specname.value = lastBuiltin
+        }
+    }
+
+    const useEditedSpec = function() {
+        const check = seCheck()
+        if (!check.ok) {
+            return
+        }
+        customSpec.text = seText.value
+        customSpec.compare = seCompare.value
+        customSpec.file = seFile.name && seFile.text === seText.value ? seFile.name : ""
+        setCustomSpec(check)
+        editor.close()
+    }
+
+    const setCustomSpec = function(check) {
+        specname.querySelector('option[value="custom"]').textContent = "Custom: " + (check.name || "spec without a name") +
+            (customSpec.file ? " (" + customSpec.file + ")" : "")
+        specname.value = "custom"
+        readOutput()
+    }
+
+    seText.addEventListener("input", () => {
+        seReadGen++
+        seRefresh()
+    })
+    seText.addEventListener("scroll", () => {
+        seGutter.scrollTop = seText.scrollTop
+    })
+    seText.addEventListener("keydown", (event) => {
+        if (event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            event.preventDefault()
+            seText.setRangeText("    ", seText.selectionStart, seText.selectionEnd, "end")
+            seRefresh()
+        } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault()
+            useEditedSpec()
+        }
+    })
+    editor.addEventListener("cancel", (event) => {
+        event.preventDefault()
+        closeSpecEditor()
+    })
+    seBase.addEventListener("change", () => {
+        if (seText.value !== seLoadedText && !confirm("Replace your edits with " + seBase.options[seBase.selectedIndex].text + "?")) {
+            seBase.value = seLastBase
+            return
+        }
+        seLastBase = seBase.value
+        if (seBase.value !== "minimal") {
+            seCompare.value = seBase.value
+        }
+        seSetText(seTextFor(seBase.value))
+        seText.focus()
+    })
+    seCompare.addEventListener("change", seCheck)
+    document.getElementById("se-file").addEventListener("change", (event) => {
+        const file = event.target.files && event.target.files[0]
+        if (!file) {
+            return
+        }
+        if (seText.value !== seLoadedText && !confirm("Replace your edits with " + file.name + "?")) {
+            event.target.value = ""
+            return
+        }
+        const gen = ++seReadGen
+        readSpecFile(file).then((text) => {
+            if (gen !== seReadGen) {
+                return
+            }
+            seSetText(text)
+            seFile = {name: file.name, text: text}
+            seText.focus()
+        }).catch((error) => {
+            if (gen !== seReadGen) {
+                return
+            }
+            const box = document.getElementById("se-check")
+            box.className = "se-check bad"
+            box.textContent = error.message
+        }).finally(() => {
+            event.target.value = ""
+        })
+    })
+
+    const specFileInput = document.getElementById("spec-file")
+    document.getElementById("btn-spec-file").addEventListener("click", () => specFileInput.click())
+    specFileInput.addEventListener("change", () => {
+        const file = specFileInput.files && specFileInput.files[0]
+        if (!file) {
+            return
+        }
+        const gen = ++specReadGen
+        readSpecFile(file).then((text) => {
+            if (gen !== specReadGen) {
+                return
+            }
+            const check = readCheck(text)
+            if (!check.ok) {
+                // Open the file in the editor, where the error shows and
+                // can be fixed.
+                openSpecEditor({name: file.name, text: text})
+                return
+            }
+            customSpec.text = text
+            customSpec.compare = specname.value === "custom" ? customSpec.compare : specname.value
+            customSpec.file = file.name
+            setCustomSpec(check)
+            announce("Spec " + (check.name || file.name) + " loaded from " + file.name + ".")
+        }).catch((error) => {
+            if (gen === specReadGen) {
+                showError("The spec file cannot be used.", error.message)
+            }
+        }).finally(() => {
+            specFileInput.value = ""
+        })
+    })
+
+    specname.addEventListener("change", () => {
+        specReadGen++
+        if (specname.value !== "custom") {
+            lastBuiltin = specname.value
+        } else if (customSpec.text === "") {
+            openSpecEditor()
+            return
+        }
+        readOutput()
+    })
+
+    // A sample is a message from the library's test data, read with the
+    // built-in spec it was written for. A custom spec is kept.
+    let sampleSource = null
+
+    window.onWasmReady = function() {
+        if (typeof window.describeSpec !== "function") {
+            // An older WebAssembly module has only the text views.
+            for (const id of ["tab-message", "tab-spec", "btn-spec", "btn-edit"]) {
+                document.getElementById(id).hidden = true
+            }
+            document.getElementById("sample").hidden = true
+            sampleHintText = "A file is read with the selected spec."
+            sampleHint.textContent = sampleHintText
+            document.getElementById("intro").textContent = "This tool converts ISO 8583 messages into JSON or a human-readable format using Moov's ISO 8583 library. Pick a spec, paste a packed message on the left or open a file, and the parsed version will be generated to the right. To build a message, paste its JSON and choose Pack JSON."
+            specname.querySelector('option[value="custom"]').hidden = true
+            specname.querySelector('option[value="87"]').hidden = true
+            specname.querySelector(".spec-docs").hidden = true
+            document.getElementById("btn-spec-file").hidden = true
+            readOutput("readable")
+            return
+        }
+        readOutput()
+        const select = document.getElementById("sample")
+        const out = call("listSamples", "", "", "", false)
+        if (out.error) {
+            return
+        }
+        sampleSource = JSON.parse(out.value)
+        sampleSource.samples.forEach((s, i) => {
+            select.append(el("option", {value: String(i), textContent: s.file.replace(/\.dat$/, "")}))
+        })
+        select.disabled = false
+    }
+
+    document.getElementById("sample").addEventListener("change", (event) => {
+        const select = event.target
+        const s = sampleSource && sampleSource.samples[Number(select.value)]
+        if (select.value === "" || !s) {
+            return
+        }
+        readGeneration++
+        const out = call("sampleText", s.file, "", "", false)
+        if (out.error) {
+            showError("The sample " + s.file + " could not be loaded.", out.error)
+            return
+        }
+        // The sample is read with the spec it was written for, as text.
+        specname.value = s.spec
+        lastBuiltin = s.spec
+        msgformat.value = "text"
+        formatHint.textContent = formatHintText
+        document.getElementById('input-file').value = ''
+        contentinput.value = out.value
+        setMessageSource({path: "test/testdata/" + s.file, url: sampleSource.fileURL + s.file})
+        readOutput(readViews.includes(outView) ? outView : messageView())
+    })
+
     document.getElementById('input-file')
         .addEventListener('change', parseFromFile)
+    document.getElementById("btn-msg-file").addEventListener("click", () => document.getElementById("input-file").click())
 
     function parseFromFile(event) {
         const gen = ++readGeneration
         const input = event.target
         if ('files' in input && input.files.length > 0) {
-            placeFileContent(input.files[0], gen)
+            const file = input.files[0]
+            const problem = fileProblem(file, "message")
+            if (problem) {
+                input.value = ""
+                showError("The message file cannot be used.", problem)
+                return
+            }
+            placeFileContent(file, gen)
         }
     }
 
     function placeFileContent(file, gen) {
-        readFileContent(file).then(content => {
+        readFileContent(file, msgformat.value === "hex").then(({content, hex}) => {
             if (gen !== readGeneration) {
                 return
             }
+            formatHint.textContent = formatHintText
+            if (hex !== (msgformat.value === "hex")) {
+                msgformat.value = hex ? "hex" : "text"
+                formatHint.textContent = hex
+                    ? file.name + " is not text, so the message box shows it as hex digits."
+                    : file.name + " is text, so the message format is now text."
+                announce(formatHint.textContent)
+            }
             contentinput.value = content
-            run(parseISO, content)
-        }).catch(error => console.log(error))
+            document.getElementById('sample').value = ''
+            setMessageSource({name: file.name, size: file.size})
+            readOutput(readViews.includes(outView) ? outView : messageView())
+        }).catch(error => {
+            if (gen === readGeneration) {
+                showError("The file " + file.name + " could not be read.", String(error))
+            }
+        })
     }
 
     function bytesToHex(bytes) {
@@ -253,20 +2286,32 @@
         return count > 0 && count % 2 === 0
     }
 
-    function readFileContent(file) {
+    // isText reports whether bytes are UTF-8 text with no control characters
+    // other than tab, line feed and carriage return.
+    function isText(bytes) {
+        try {
+            new TextDecoder("utf-8", {fatal: true}).decode(bytes)
+        } catch (e) {
+            return false
+        }
+        return !bytes.some(b => b < 32 && b !== 9 && b !== 10 && b !== 13)
+    }
+
+    // readFileContent reads a file for the message box. A file that is not
+    // text can only be shown as hex digits. A text file of hex digits keeps
+    // the format that is selected, and other text is read as text.
+    function readFileContent(file, wantHex) {
         const reader = new FileReader()
         return new Promise((resolve, reject) => {
-            reader.onerror = error => reject(error)
+            reader.onerror = () => reject(reader.error)
             reader.onload = event => {
                 const bytes = new Uint8Array(event.target.result)
-                if (ishex.checked) {
-                    if (isHexText(bytes)) {
-                        resolve(new TextDecoder().decode(bytes))
-                    } else {
-                        resolve(bytesToHex(bytes))
-                    }
+                if (!isText(bytes)) {
+                    resolve({content: bytesToHex(bytes), hex: true})
+                } else if (wantHex && isHexText(bytes)) {
+                    resolve({content: new TextDecoder().decode(bytes), hex: true})
                 } else {
-                    resolve(new TextDecoder().decode(bytes))
+                    resolve({content: new TextDecoder().decode(bytes), hex: false})
                 }
             }
             reader.readAsArrayBuffer(file)

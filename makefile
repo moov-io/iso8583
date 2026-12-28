@@ -30,6 +30,15 @@ WASM_124=$(GOROOT_PATH)/lib/wasm/wasm_exec.js
 WASM_123=$(GOROOT_PATH)/misc/wasm/wasm_exec.js
 TARGET_DIR=./docs/webui/assets
 
+# The web UI shows the version it was built from: the tag for a build at a
+# release tag, and the full output of git describe for any other build, so a
+# development build never shows the last release as its version.
+WEBUI_VERSION ?= $(shell git describe --tags --always)
+# The build writes docs/webui/assets, which git tracks. The page decides if
+# the build is a release from this check, which leaves that folder out.
+# A tree that git cannot read counts as modified.
+WEBUI_MODIFIED ?= $(shell if s=$$(git status --porcelain -- . ':(exclude)docs/webui/assets' 2>/dev/null) && [ -z "$$s" ]; then echo false; else echo true; fi)
+
 .PHONY: build-webui
 build-webui:
 	@if [ -f "$(WASM_124)" ]; then \
@@ -37,7 +46,7 @@ build-webui:
 	else \
 		cp "$(WASM_123)" "$(TARGET_DIR)/wasm_exec.js"; \
 	fi
-	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(VERSION)" -o $(TARGET_DIR)/iso8583.wasm ./docs/webui/
+	GOOS=js GOARCH=wasm go build -ldflags "-X github.com/moov-io/iso8583.Version=$(WEBUI_VERSION) -X main.sourceModified=$(WEBUI_MODIFIED)" -o $(TARGET_DIR)/iso8583.wasm ./docs/webui/
 
 .PHONY: dist-webui
 dist-webui: build-webui
