@@ -215,6 +215,42 @@ func TestHexFieldUnmarshal(t *testing.T) {
 	require.Equal(t, "unsupported type: expected *Hex, *string, *[]byte, or reflect.Value, got <nil>", err.Error())
 }
 
+func TestHexFieldUnmarshalErrors(t *testing.T) {
+	t.Run("non-byte slice reflect.Value", func(t *testing.T) {
+		hexField := NewHexValue("123456")
+		var ints []int
+		err := hexField.Unmarshal(reflect.ValueOf(&ints).Elem())
+		require.Error(t, err)
+		require.Nil(t, ints)
+	})
+
+	cases := []struct {
+		name    string
+		raw     string
+		viaRefl bool
+	}{
+		{name: "invalid hex into *[]byte", raw: "zzzz", viaRefl: false},
+		{name: "invalid hex into reflect.Value []byte", raw: "zzzz", viaRefl: true},
+		{name: "odd-length hex into *[]byte", raw: "123", viaRefl: false},
+		{name: "odd-length hex into reflect.Value []byte", raw: "123", viaRefl: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := NewHexValue(tc.raw)
+			dst := []byte{0x01, 0x02}
+			var err error
+			if tc.viaRefl {
+				err = f.Unmarshal(reflect.ValueOf(&dst).Elem())
+			} else {
+				err = f.Unmarshal(&dst)
+			}
+			require.Error(t, err)
+			require.Equal(t, []byte{0x01, 0x02}, dst)
+		})
+	}
+}
+
 func TestHexFieldMarshal(t *testing.T) {
 	testValue := []byte{0x12, 0x34, 0x56}
 	hexField := NewHexValue("")
