@@ -7,10 +7,14 @@ import (
 	"math"
 )
 
+// Binary2Bytes is a network header holding the message length as a 2 byte
+// big-endian unsigned integer. SetLength returns an error for lengths above
+// 65535, so Binary2Bytes does not satisfy the Header interface.
 type Binary2Bytes struct {
 	Len uint16
 }
 
+// NewBinary2BytesHeader returns an empty Binary2Bytes header.
 func NewBinary2BytesHeader() *Binary2Bytes {
 	return &Binary2Bytes{}
 }
