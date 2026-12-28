@@ -2,6 +2,7 @@ package field
 
 import (
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/moov-io/iso8583/encoding"
@@ -135,28 +136,42 @@ func TestNumericFieldMarshal(t *testing.T) {
 	numericField := NewNumericValue(0)
 
 	inputNumeric := NewNumericValue(123456)
-	numericField.Marshal(inputNumeric)
+	require.NoError(t, numericField.Marshal(inputNumeric))
 	require.Equal(t, int64(123456), numericField.Value())
 
-	numericField.Marshal(&inputNumeric)
+	err := numericField.Marshal(&inputNumeric)
+	require.Error(t, err)
+	require.Equal(t, "data does not match require *Numeric or (int64, *int64, string, *string) type", err.Error())
 	require.Equal(t, int64(123456), numericField.Value())
 
-	inputStr := "123456"
-	numericField.Marshal(inputStr)
-	require.Equal(t, int64(123456), numericField.Value())
+	inputStr := "654321"
+	require.NoError(t, numericField.Marshal(inputStr))
+	require.Equal(t, int64(654321), numericField.Value())
 
-	numericField.Marshal(&inputStr)
-	require.Equal(t, int64(123456), numericField.Value())
+	strForPtr := "789012"
+	require.NoError(t, numericField.Marshal(&strForPtr))
+	require.Equal(t, int64(789012), numericField.Value())
+
+	invalidStr := "not-a-number"
+	err = numericField.Marshal(invalidStr)
+	require.ErrorIs(t, err, strconv.ErrSyntax)
+	require.Equal(t, int64(789012), numericField.Value())
+
+	err = numericField.Marshal(&invalidStr)
+	require.ErrorIs(t, err, strconv.ErrSyntax)
+	require.Equal(t, int64(789012), numericField.Value())
 
 	var inputInt64 int64 = 123456
-	numericField.Marshal(inputInt64)
+	require.NoError(t, numericField.Marshal(inputInt64))
 	require.Equal(t, int64(123456), numericField.Value())
 
-	numericField.Marshal(&inputInt64)
-	require.Equal(t, int64(123456), numericField.Value())
+	int64ForPtr := int64(234567)
+	require.NoError(t, numericField.Marshal(&int64ForPtr))
+	require.Equal(t, int64(234567), numericField.Value())
 
-	err := numericField.Marshal(nil)
+	err = numericField.Marshal(nil)
 	require.NoError(t, err)
+	require.Equal(t, int64(0), numericField.Value())
 
 	err = numericField.Marshal([]byte("123456"))
 	require.Error(t, err)

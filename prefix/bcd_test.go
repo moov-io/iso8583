@@ -22,6 +22,9 @@ func TestBCDVarPrefixer_DecodeLengthMaxLengthValidation(t *testing.T) {
 	_, _, err := BCD.LLL.DecodeLength(20, []byte{0x22})
 
 	require.Contains(t, err.Error(), "not enough data length: 2 to read: 1 byte digits")
+
+	_, _, err = BCD.LLL.DecodeLength(20, []byte{0x00, 0x22})
+	require.ErrorContains(t, err, "data length: 22 is larger than maximum 20")
 }
 
 func TestBCDVarPrefixer_LHelpers(t *testing.T) {
@@ -38,6 +41,8 @@ func TestBCDVarPrefixer_LHelpers(t *testing.T) {
 		{BCD.LLL, 2, 340, 2, []byte{0x00, 0x02}},
 		{BCD.LLL, 2, 340, 200, []byte{0x02, 0x00}},
 		{BCD.LLLL, 2, 9999, 1234, []byte{0x12, 0x34}},
+		{BCD.LLLLL, 3, 99999, 12345, []byte{0x01, 0x23, 0x45}},
+		{BCD.LLLLLL, 3, 999999, 123456, []byte{0x12, 0x34, 0x56}},
 	}
 
 	// test encoding
