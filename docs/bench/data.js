@@ -1,78 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798462481958,
+  "lastUpdate": 1798546222880,
   "repoUrl": "https://github.com/moov-io/iso8583",
   "entries": {
     "moov-io/iso8583": [
-      {
-        "commit": {
-          "author": {
-            "name": "renovate[bot]",
-            "username": "renovate[bot]",
-            "email": "29139614+renovate[bot]@users.noreply.github.com"
-          },
-          "committer": {
-            "name": "GitHub",
-            "username": "web-flow",
-            "email": "noreply@github.com"
-          },
-          "id": "5219813867194f178412a15294a40f5c48847d3e",
-          "message": "chore(deps): update github/codeql-action action to v4.38.2 (#458)\n\nCo-authored-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>",
-          "timestamp": "2026-09-24T17:01:15Z",
-          "url": "https://github.com/moov-io/iso8583/commit/5219813867194f178412a15294a40f5c48847d3e"
-        },
-        "date": 1790936624930,
-        "tool": "go",
-        "benches": [
-          {
-            "name": "BenchmarkMarshaling",
-            "value": 29196,
-            "unit": "ns/op\t   13680 B/op\t     275 allocs/op",
-            "extra": "41956 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - ns/op",
-            "value": 29196,
-            "unit": "ns/op",
-            "extra": "41956 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - B/op",
-            "value": 13680,
-            "unit": "B/op",
-            "extra": "41956 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkMarshaling - allocs/op",
-            "value": 275,
-            "unit": "allocs/op",
-            "extra": "41956 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking",
-            "value": 19998,
-            "unit": "ns/op\t   14784 B/op\t     286 allocs/op",
-            "extra": "58435 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - ns/op",
-            "value": 19998,
-            "unit": "ns/op",
-            "extra": "58435 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - B/op",
-            "value": 14784,
-            "unit": "B/op",
-            "extra": "58435 times\n4 procs"
-          },
-          {
-            "name": "BenchmarkUnpacking - allocs/op",
-            "value": 286,
-            "unit": "allocs/op",
-            "extra": "58435 times\n4 procs"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -6300,6 +6230,76 @@ window.BENCHMARK_DATA = {
             "value": 285,
             "unit": "allocs/op",
             "extra": "66375 times\n2 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]",
+            "email": "49699333+dependabot[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "d2e205770231924454fc851ee50d747927dcbdaf",
+          "message": "build(deps): bump the github-actions group with 2 updates (#511)\n\nBumps the github-actions group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).\n\n\nUpdates `github/codeql-action/init` from 4.39.6 to 4.39.7\n- [Release notes](https://github.com/github/codeql-action/releases)\n- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/github/codeql-action/compare/819595899d1cfe1cc8699600736abce75d59edb3...536ab0cf61cdc964bbc218ac93b5274e7c297b2c)\n\nUpdates `github/codeql-action/analyze` from 4.39.6 to 4.39.7\n- [Release notes](https://github.com/github/codeql-action/releases)\n- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/github/codeql-action/compare/819595899d1cfe1cc8699600736abce75d59edb3...536ab0cf61cdc964bbc218ac93b5274e7c297b2c)\n\n---\nupdated-dependencies:\n- dependency-name: github/codeql-action/init\n  dependency-version: 4.39.7\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: github-actions\n- dependency-name: github/codeql-action/analyze\n  dependency-version: 4.39.7\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: github-actions\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-28T12:16:57Z",
+          "url": "https://github.com/moov-io/iso8583/commit/d2e205770231924454fc851ee50d747927dcbdaf"
+        },
+        "date": 1798546221448,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkMarshaling",
+            "value": 28746.5,
+            "unit": "ns/op\t13680 B/op\t275 allocs/op",
+            "extra": "40827 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - ns/op",
+            "value": 28746.5,
+            "unit": "ns/op",
+            "extra": "40827 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - B/op",
+            "value": 13680,
+            "unit": "B/op",
+            "extra": "40827 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkMarshaling - allocs/op",
+            "value": 275,
+            "unit": "allocs/op",
+            "extra": "40827 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking",
+            "value": 18307,
+            "unit": "ns/op\t13872 B/op\t285 allocs/op",
+            "extra": "64966 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - ns/op",
+            "value": 18307,
+            "unit": "ns/op",
+            "extra": "64966 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - B/op",
+            "value": 13872,
+            "unit": "B/op",
+            "extra": "64966 times\n2 procs"
+          },
+          {
+            "name": "BenchmarkUnpacking - allocs/op",
+            "value": 285,
+            "unit": "allocs/op",
+            "extra": "64966 times\n2 procs"
           }
         ]
       }
