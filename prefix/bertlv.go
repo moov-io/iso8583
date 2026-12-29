@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
 	"math/bits"
 )
@@ -80,14 +81,24 @@ func (p *berTLVPrefixer) DecodeLength(maxLen int, data []byte) (int, int, error)
 		return dataLen, read, nil
 	}
 
-	length := make([]byte, clearMSB(firstByte))
+	lengthBytes := clearMSB(firstByte)
+	if lengthBytes == 0 {
+		return 0, read, fmt.Errorf("indefinite TLV length is not supported")
+	}
+
+	length := make([]byte, lengthBytes)
 	_, err = io.ReadFull(r, length)
 	if err != nil {
 		return 0, read, fmt.Errorf("failed to read long form TLV length: %w", err)
 	}
 	read += len(length)
 
-	dataLen := int(new(big.Int).SetBytes(length).Int64())
+	rawLen := new(big.Int).SetBytes(length)
+	if !rawLen.IsInt64() || rawLen.Int64() > int64(math.MaxInt) {
+		return 0, read, fmt.Errorf("data length %s exceeds maximum int value", rawLen.String())
+	}
+	// #nosec G115 -- rawLen is validated to be within [0, math.MaxInt] above
+	dataLen := int(rawLen.Int64())
 
 	// checking maxLen for a 0 is a way to disable check and also support
 	// backwards compatibility with the old contract that didn't have maxLen

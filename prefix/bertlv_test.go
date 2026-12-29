@@ -1,6 +1,9 @@
 package prefix
 
 import (
+	"math"
+	"math/big"
+	"math/bits"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -59,5 +62,45 @@ func TestBerTLVPrefixer_DecodeReturnsErrOnIncorrectInput(t *testing.T) {
 	t.Run("if input is empty", func(t *testing.T) {
 		_, _, err := BerTLV.DecodeLength(0, []byte{})
 		require.EqualError(t, err, "failed to decode TLV length: EOF")
+	})
+
+	t.Run("if indefinite length form 0x80 is given", func(t *testing.T) {
+		_, read, err := BerTLV.DecodeLength(100, []byte{0x80})
+		require.EqualError(t, err, "indefinite TLV length is not supported")
+		require.Equal(t, 1, read)
+	})
+
+	t.Run("if long form length equals math.MaxInt", func(t *testing.T) {
+		maxBytes := big.NewInt(int64(math.MaxInt)).Bytes()
+		data := append([]byte{setMSB(bits.UintSize / 8)}, maxBytes...)
+		got, read, err := BerTLV.DecodeLength(0, data)
+		require.NoError(t, err)
+		require.Equal(t, math.MaxInt, got)
+		require.Equal(t, len(data), read)
+	})
+
+	t.Run("if long form length exceeds math.MaxInt by 1", func(t *testing.T) {
+		overMax := new(big.Int).Add(big.NewInt(int64(math.MaxInt)), big.NewInt(1))
+		overBytes := overMax.Bytes()
+		data := append([]byte{setMSB(bits.UintSize / 8)}, overBytes...)
+		_, read, err := BerTLV.DecodeLength(0, data)
+		require.EqualError(t, err, "data length "+overMax.String()+" exceeds maximum int value")
+		require.Equal(t, len(data), read)
+	})
+
+	t.Run("if long form length overflows int64 to negative", func(t *testing.T) {
+		// 0x88 + 8 bytes of 0xff = 2^64 - 1, which previously wrapped to -1.
+		data := []byte{0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+		_, read, err := BerTLV.DecodeLength(100, data)
+		require.EqualError(t, err, "data length 18446744073709551615 exceeds maximum int value")
+		require.Equal(t, 9, read)
+	})
+
+	t.Run("if long form length wraps past 2^64 to a small positive value", func(t *testing.T) {
+		// 0x89 + 0x01 0x00..0x01 = 2^64 + 1, which previously wrapped to 1 and bypassed maxLen.
+		data := []byte{0x89, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01}
+		_, read, err := BerTLV.DecodeLength(100, data)
+		require.EqualError(t, err, "data length 18446744073709551617 exceeds maximum int value")
+		require.Equal(t, 10, read)
 	})
 }
