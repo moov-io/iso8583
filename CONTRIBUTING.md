@@ -2,11 +2,11 @@
 
 Wow, we really appreciate that you even looked at this section! We are trying to make the worlds best atomic building blocks for financial services that accelerate innovation in banking and we need your help!
 
-You only have a fresh set of eyes once! The easiest way to contribute is to give feedback on the documentation that you are reading right now. This can be as simple as sending a message to our Google Group with your feedback or updating the markdown in this documentation and issuing a pull request.
+You only have a fresh set of eyes once! The easiest way to contribute is to give feedback on the documentation that you are reading right now. This can be as simple as sending a message on our [Slack channel](https://slack.moov.io) with your feedback or updating the markdown in this documentation and issuing a pull request.
 
 Stability is the hallmark of any good software. If you find an edge case that isn't handled please open an GitHub issue with the example data so that we can make our software more robust for everyone. We also welcome pull requests if you want to get your hands dirty.
 
-Have a use case that we don't handle; or handle well! Start the discussion on our Google Group or open a GitHub Issue. We want to make the project meet the needs of the community and keeps you using our code.
+Have a use case that we don't handle; or handle well! Start the discussion on our [Slack channel](https://slack.moov.io) or open a GitHub Issue. We want to make the project meet the needs of the community and keeps you using our code.
 
 Please review our [Code of Conduct](CODE_OF_CONDUCT.md) to ensure you agree with the values of this project.
 
