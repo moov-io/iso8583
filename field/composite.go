@@ -131,6 +131,34 @@ func (f *Composite) SetSpec(spec *Spec) {
 	f.spec = spec
 }
 
+type cachedCompositeField struct {
+	index    int
+	indexTag IndexTag
+}
+
+var compositeStructFieldsCache sync.Map // map[reflect.Type][]cachedCompositeField
+
+func getCompositeStructFields(t reflect.Type) []cachedCompositeField {
+	if cached, ok := compositeStructFieldsCache.Load(t); ok {
+		return cached.([]cachedCompositeField)
+	}
+
+	n := t.NumField()
+	fields := make([]cachedCompositeField, 0, n)
+	for i := range n {
+		indexTag := NewIndexTag(t.Field(i))
+		if indexTag.Tag != "" {
+			fields = append(fields, cachedCompositeField{
+				index:    i,
+				indexTag: indexTag,
+			})
+		}
+	}
+
+	actual, _ := compositeStructFieldsCache.LoadOrStore(t, fields)
+	return actual.([]cachedCompositeField)
+}
+
 func (f *Composite) Unmarshal(v any) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -146,19 +174,14 @@ func (f *Composite) Unmarshal(v any) error {
 		return errors.New("data is not a struct")
 	}
 
-	// iterate over struct fields
-	for i := range dataStruct.NumField() {
-		indexTag := NewIndexTag(dataStruct.Type().Field(i))
-		if indexTag.Tag == "" {
-			continue
-		}
-
-		messageField, ok := f.subfields[indexTag.Tag]
+	// iterate over cached struct fields
+	for _, sf := range getCompositeStructFields(dataStruct.Type()) {
+		messageField, ok := f.subfields[sf.indexTag.Tag]
 		if !ok {
 			continue
 		}
 
-		dataField := dataStruct.Field(i)
+		dataField := dataStruct.Field(sf.index)
 		switch dataField.Kind() { //nolint:exhaustive
 		case reflect.Pointer, reflect.Interface:
 			if dataField.IsNil() {
@@ -167,18 +190,18 @@ func (f *Composite) Unmarshal(v any) error {
 
 			err := messageField.Unmarshal(dataField.Interface())
 			if err != nil {
-				return fmt.Errorf("unmarshalling field %s: %w", indexTag.Tag, err)
+				return fmt.Errorf("unmarshalling field %s: %w", sf.indexTag.Tag, err)
 			}
 		case reflect.Slice:
 			// Pass reflect.Value for slices so they can be modified
 			err := messageField.Unmarshal(dataField)
 			if err != nil {
-				return fmt.Errorf("unmarshalling field %s: %w", indexTag.Tag, err)
+				return fmt.Errorf("unmarshalling field %s: %w", sf.indexTag.Tag, err)
 			}
 		default: // Native types
 			err := messageField.Unmarshal(dataField)
 			if err != nil {
-				return fmt.Errorf("unmarshalling field %s: %w", indexTag.Tag, err)
+				return fmt.Errorf("unmarshalling field %s: %w", sf.indexTag.Tag, err)
 			}
 		}
 	}
@@ -225,26 +248,21 @@ func (f *Composite) Marshal(v any) error {
 	// get the struct from the pointer
 	dataStruct := rv.Elem()
 
-	// iterate over struct fields
-	for i := range dataStruct.NumField() {
-		indexTag := NewIndexTag(dataStruct.Type().Field(i))
-		if indexTag.Tag == "" {
+	// iterate over cached struct fields
+	for _, sf := range getCompositeStructFields(dataStruct.Type()) {
+		dataField := dataStruct.Field(sf.index)
+		if dataField.IsZero() && !sf.indexTag.KeepZero {
 			continue
 		}
 
-		dataField := dataStruct.Field(i)
-		if dataField.IsZero() && !indexTag.KeepZero {
-			continue
-		}
-
-		messageField, err := f.getOrCreateField(indexTag.Tag)
+		messageField, err := f.getOrCreateField(sf.indexTag.Tag)
 		if err != nil { // at the moment, getOrCreateField only returns error if field not in spec
 			continue
 		}
 
 		err = messageField.Marshal(dataField.Interface())
 		if err != nil {
-			return fmt.Errorf("marshalling field %s: %w", indexTag.Tag, err)
+			return fmt.Errorf("marshalling field %s: %w", sf.indexTag.Tag, err)
 		}
 	}
 

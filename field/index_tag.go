@@ -2,13 +2,10 @@ package field
 
 import (
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 )
-
-var fieldNameIndexRe = regexp.MustCompile(`^F.+$`)
 
 type IndexTag struct {
 	ID int // is -1 if index is not a number
@@ -38,10 +35,8 @@ func extractTagInfo(field reflect.StructField) IndexTag {
 
 	// keep the order of tags for now, when index tag is deprecated we can
 	// change the order
-	for _, tag := range []string{"index", "iso8583"} {
-		if value = field.Tag.Get(tag); value != "" {
-			break
-		}
+	if value = field.Tag.Get("index"); value == "" {
+		value = field.Tag.Get("iso8583")
 	}
 
 	// format of the value is "id[,keep_zero_value]"
@@ -67,7 +62,7 @@ func extractTagInfo(field reflect.StructField) IndexTag {
 }
 
 func extractIdAndTagFromName(fieldName string) (int, string) {
-	if len(fieldName) > 0 && fieldNameIndexRe.MatchString(fieldName) {
+	if len(fieldName) > 1 && fieldName[0] == 'F' {
 		indexStr := fieldName[1:]
 		fieldIndex, err := strconv.Atoi(indexStr)
 		if err != nil {
@@ -85,7 +80,10 @@ type tagOptions []string
 // parseTag splits a struct field's index tag into its id and
 // comma-separated options.
 func parseTag(tag string) (string, tagOptions) {
-	tag, opt, _ := strings.Cut(tag, ",")
+	tag, opt, found := strings.Cut(tag, ",")
+	if !found || opt == "" {
+		return tag, nil
+	}
 
 	return tag, tagOptions(strings.Split(opt, ","))
 }

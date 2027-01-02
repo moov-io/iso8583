@@ -486,15 +486,45 @@ func (m *Message) Marshal(v interface{}) error {
 // marshalStruct is a helper method that handles the core logic of marshaling a struct.
 // It supports anonymous embedded structs by recursively traversing into them when they
 // don't have index tags themselves.
+type cachedStructField struct {
+	index     int
+	anonymous bool
+	indexTag  field.IndexTag
+}
+
+var messageStructFieldsCache sync.Map // map[reflect.Type][]cachedStructField
+
+func getMessageStructFields(t reflect.Type) []cachedStructField {
+	if cached, ok := messageStructFieldsCache.Load(t); ok {
+		return cached.([]cachedStructField)
+	}
+
+	n := t.NumField()
+	fields := make([]cachedStructField, 0, n)
+	for i := range n {
+		sf := t.Field(i)
+		indexTag := field.NewIndexTag(sf)
+		if indexTag.ID >= 0 || sf.Anonymous {
+			fields = append(fields, cachedStructField{
+				index:     i,
+				anonymous: sf.Anonymous,
+				indexTag:  indexTag,
+			})
+		}
+	}
+
+	actual, _ := messageStructFieldsCache.LoadOrStore(t, fields)
+	return actual.([]cachedStructField)
+}
+
 func (m *Message) marshalStruct(dataStruct reflect.Value) error {
-	// iterate over struct fields
-	for i := 0; i < dataStruct.NumField(); i++ {
-		structField := dataStruct.Type().Field(i)
-		indexTag := field.NewIndexTag(structField)
+	// iterate over cached struct fields
+	for _, sf := range getMessageStructFields(dataStruct.Type()) {
+		indexTag := sf.indexTag
 
 		// If the field has an index tag, process it normally
 		if indexTag.ID >= 0 {
-			dataField := dataStruct.Field(i)
+			dataField := dataStruct.Field(sf.index)
 			// for non pointer fields we need to check if they are zero
 			// and we want to skip them (as specified in the field tag)
 			if dataField.IsZero() && !indexTag.KeepZero {
@@ -514,8 +544,8 @@ func (m *Message) marshalStruct(dataStruct reflect.Value) error {
 		}
 
 		// If it's an anonymous embedded struct without an index tag, traverse into it
-		if structField.Anonymous {
-			fieldValue := dataStruct.Field(i)
+		if sf.anonymous {
+			fieldValue := dataStruct.Field(sf.index)
 
 			// Handle pointer and interface types
 			for fieldValue.Kind() == reflect.Ptr || fieldValue.Kind() == reflect.Interface {
@@ -564,10 +594,9 @@ func (m *Message) Unmarshal(v interface{}) error {
 // It supports anonymous embedded structs by recursively traversing into them when they
 // don't have index tags themselves.
 func (m *Message) unmarshalStruct(dataStruct reflect.Value) error {
-	// iterate over struct fields
-	for i := range dataStruct.NumField() {
-		structField := dataStruct.Type().Field(i)
-		indexTag := field.NewIndexTag(structField)
+	// iterate over cached struct fields
+	for _, sf := range getMessageStructFields(dataStruct.Type()) {
+		indexTag := sf.indexTag
 
 		// If the field has an index tag, process it normally
 		if indexTag.ID >= 0 {
@@ -577,7 +606,7 @@ func (m *Message) unmarshalStruct(dataStruct reflect.Value) error {
 				continue
 			}
 
-			dataField := dataStruct.Field(i)
+			dataField := dataStruct.Field(sf.index)
 			switch dataField.Kind() { //nolint:exhaustive
 			case reflect.Pointer, reflect.Interface:
 				if dataField.IsNil() {
@@ -603,8 +632,8 @@ func (m *Message) unmarshalStruct(dataStruct reflect.Value) error {
 		}
 
 		// If it's an anonymous embedded struct without an index tag, traverse into it
-		if structField.Anonymous {
-			fieldValue := dataStruct.Field(i)
+		if sf.anonymous {
+			fieldValue := dataStruct.Field(sf.index)
 
 			// Handle pointer and interface types
 			for fieldValue.Kind() == reflect.Ptr || fieldValue.Kind() == reflect.Interface {
