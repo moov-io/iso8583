@@ -3650,3 +3650,61 @@ func TestAnonymousEmbeddedStructSupport(t *testing.T) {
 		require.Equal(t, []byte("0100"), packed[:4]) // MTI
 	})
 }
+
+func TestMarshalUnmarshalConcurrent(t *testing.T) {
+	type sub struct {
+		F1 string `iso8583:"1"`
+		F2 string `iso8583:"2,keepzero"`
+	}
+	type msgData struct {
+		MTI string `iso8583:"0"`
+		PAN string `iso8583:"2"`
+		Sub *sub   `iso8583:"48"`
+	}
+
+	spec := &MessageSpec{
+		Name: "concurrent-test",
+		Fields: map[int]field.Field{
+			0: field.NewString(&field.Spec{Length: 4, Enc: encoding.ASCII, Pref: prefix.ASCII.Fixed}),
+			1: field.NewBitmap(&field.Spec{Enc: encoding.Binary, Pref: prefix.Binary.Fixed}),
+			2: field.NewString(&field.Spec{Length: 19, Enc: encoding.ASCII, Pref: prefix.ASCII.LL}),
+			48: field.NewComposite(&field.Spec{
+				Length: 99,
+				Pref:   prefix.ASCII.LL,
+				Tag:    &field.TagSpec{Sort: sort.StringsByInt},
+				Subfields: map[string]field.Field{
+					"1": field.NewString(&field.Spec{Length: 4, Enc: encoding.ASCII, Pref: prefix.ASCII.Fixed}),
+					"2": field.NewString(&field.Spec{Length: 4, Enc: encoding.ASCII, Pref: prefix.ASCII.Fixed}),
+				},
+			}),
+		},
+	}
+
+	const goroutines = 8
+	errCh := make(chan string, goroutines)
+	for range goroutines {
+		go func() {
+			for range 50 {
+				m := NewMessage(spec)
+				in := &msgData{MTI: "0100", PAN: "4111111111111111", Sub: &sub{F1: "ABCD", F2: "0000"}}
+				if err := m.Marshal(in); err != nil {
+					errCh <- err.Error()
+					return
+				}
+				var out msgData
+				if err := m.Unmarshal(&out); err != nil {
+					errCh <- err.Error()
+					return
+				}
+				if out.MTI != in.MTI || out.PAN != in.PAN || out.Sub == nil || out.Sub.F1 != "ABCD" || out.Sub.F2 != "0000" {
+					errCh <- "round-trip mismatch"
+					return
+				}
+			}
+			errCh <- ""
+		}()
+	}
+	for range goroutines {
+		require.Empty(t, <-errCh)
+	}
+}
